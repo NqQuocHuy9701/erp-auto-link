@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyClassUrl } from '../src/erp/clipboard.js';
+
+test('clicks the row copy control and waits for the new link, not stale clipboard text', async () => {
+  let clipboard = 'https://share.classin.com/stale';
+  let clicks = 0;
+  let reads = 0;
+  const copyControl = {
+    count: async () => 1,
+    click: async () => { clicks += 1; },
+  };
+  const actionCell = {
+    locator: () => ({ last: () => copyControl }),
+  };
+  const resultRow = {
+    getByRole: () => ({ all: async () => [actionCell] }),
+  };
+  const page = {
+    evaluate: async (callback) => {
+      const source = callback.toString();
+      if (source.includes('writeText')) {
+        clipboard = '';
+        return;
+      }
+      if (source.includes('readText')) {
+        reads += 1;
+        return reads < 3 ? '' : clipboard;
+      }
+      throw new Error('Unexpected page evaluation.');
+    },
+    waitForTimeout: async () => {
+      if (clicks && reads >= 1) clipboard = 'https://share.classin.com/s/a/?cid=12345';
+    },
+  };
+
+  const url = await copyClassUrl(page, resultRow);
+  assert.equal(url, 'https://share.classin.com/s/a/?cid=12345');
+  assert.equal(clicks, 1);
+  assert.equal(reads, 3);
+});

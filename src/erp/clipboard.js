@@ -12,14 +12,29 @@ export async function copyClassUrl(page, resultRow) {
   }
   if (!(await copyControl.count())) throw new Error('Could not find the visible copy control in the ERP result row.');
 
-  await copyControl.click();
-  await page.waitForTimeout(250);
-  let value = '';
+  // Clear the previous row's value so a delayed or failed copy can never be
+  // mistaken for the current class link.
   try {
-    value = String(await page.evaluate(() => navigator.clipboard.readText())).trim();
+    await page.evaluate(() => navigator.clipboard.writeText(''));
   } catch {
-    throw new Error('ERP copied a link, but Chromium did not allow reading the clipboard.');
+    // Some ERP builds use execCommand('copy'); continue and validate the new
+    // clipboard value after clicking the row's copy control.
   }
-  if (!isValidClassInUrl(value)) throw new Error('ERP clipboard did not contain a valid HTTPS ClassIn link.');
-  return value;
+  await copyControl.click();
+
+  let value = '';
+  let clipboardReadable = false;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    try {
+      value = String(await page.evaluate(() => navigator.clipboard.readText())).trim();
+      clipboardReadable = true;
+      if (isValidClassInUrl(value)) return value;
+    } catch {
+      clipboardReadable = false;
+    }
+    await page.waitForTimeout(300);
+  }
+
+  if (!clipboardReadable) throw new Error('ERP copy control was clicked, but Chromium did not allow reading the clipboard.');
+  throw new Error('ERP copy control was clicked, but no valid HTTPS ClassIn link appeared in the clipboard within 3 seconds.');
 }
