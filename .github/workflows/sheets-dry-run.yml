@@ -26,6 +26,9 @@ jobs:
       - name: Check JavaScript syntax
         run: npm run check
 
+      - name: Run matching and validation tests
+        run: npm test
+
       - name: Read Google Sheet without changing it
         run: npm run sheets:dry-run
         env:

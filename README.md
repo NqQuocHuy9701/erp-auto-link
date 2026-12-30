@@ -24,6 +24,8 @@ npm start
 
 `npm start` reports configuration and exits without connecting to external services. `npm run sheets:dry-run` reads columns C and D and logs the rows without changing the spreadsheet. Consecutive time cells under a vertically merged class code are retained as separate `classTimeSlots` for that class, with the class code's source row preserved for later column F updates. A manual GitHub Actions workflow runs this command with the `GOOGLE_SERVICE_ACCOUNT` repository secret. The Sheets functions are available from `src/sheets/reader.js` and `src/sheets/writer.js`. The writer defaults to dry-run and only writes a single F cell when called with `dryRun: false`. The implementation uses Node.js built-in crypto and fetch, so it adds no external package dependency.
 
+Run `npm test` for the independent matching and URL validation checks. Exact matches preserve one link per ERP time row; a two-shift class is formatted as two labeled lines (`Ca sáng` and `Ca chiều`) for its column F cell.
+
 ## Configuration reserved for later phases
 
 | Variable | Purpose |
