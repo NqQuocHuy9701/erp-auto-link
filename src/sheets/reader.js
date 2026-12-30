@@ -58,12 +58,28 @@ export async function readClassRows({ spreadsheetId, sheetGid, serviceAccountJso
     path: `/values/${encodeURIComponent(range)}?valueRenderOption=FORMATTED_VALUE`,
     serviceAccountJson,
   });
-  return (data.values ?? []).map((values, index) => ({ rowNumber: index + 1, classCode: values[0] ?? '', classTime: values[1] ?? '' }))
-    .filter(({ rowNumber, classCode, classTime }) => {
-      if (String(classCode).trim() === '') return false;
-      const isFirstRowHeader = rowNumber === 1
-        && String(classCode).trim().toLocaleLowerCase('vi') === 'mã lớp đào tạo'
-        && String(classTime).trim().toLocaleLowerCase('vi') === 'giờ học';
-      return !isFirstRowHeader;
-    });
+  const rows = (data.values ?? []).map((values, index) => ({
+    rowNumber: index + 1,
+    classCode: String(values[0] ?? '').trim(),
+    classTime: String(values[1] ?? '').trim(),
+  }));
+  const records = [];
+  let current = null;
+
+  for (const row of rows) {
+    const isFirstRowHeader = row.rowNumber === 1
+      && row.classCode.toLocaleLowerCase('vi') === 'mã lớp đào tạo'
+      && row.classTime.toLocaleLowerCase('vi') === 'giờ học';
+    if (isFirstRowHeader) continue;
+
+    if (row.classCode) {
+      if (current) records.push(current);
+      current = { rowNumber: row.rowNumber, classCode: row.classCode, classTimeSlots: [] };
+    }
+    if (current && row.classTime) {
+      current.classTimeSlots.push(...row.classTime.split(/\r?\n/).map((slot) => slot.trim()).filter(Boolean));
+    }
+  }
+  if (current) records.push(current);
+  return records;
 }

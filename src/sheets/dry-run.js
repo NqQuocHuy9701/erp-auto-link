@@ -20,7 +20,7 @@ try {
     logger.info('Sheet row loaded.', {
       rowNumber: row.rowNumber,
       classCode: row.classCode,
-      classTime: row.classTime,
+      classTimeSlots: row.classTimeSlots,
     });
   }
 } catch (error) {
