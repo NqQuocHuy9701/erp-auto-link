@@ -59,5 +59,11 @@ export async function readClassRows({ spreadsheetId, sheetGid, serviceAccountJso
     serviceAccountJson,
   });
   return (data.values ?? []).map((values, index) => ({ rowNumber: index + 1, classCode: values[0] ?? '', classTime: values[1] ?? '' }))
-    .filter(({ classCode }) => String(classCode).trim() !== '');
+    .filter(({ rowNumber, classCode, classTime }) => {
+      if (String(classCode).trim() === '') return false;
+      const isFirstRowHeader = rowNumber === 1
+        && String(classCode).trim().toLocaleLowerCase('vi') === 'mã lớp đào tạo'
+        && String(classTime).trim().toLocaleLowerCase('vi') === 'giờ học';
+      return !isFirstRowHeader;
+    });
 }
