@@ -64,8 +64,12 @@ export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
     await advancedHeading.waitFor({ state: 'visible', timeout: 10_000 });
   }
 
-  await setTodayDateFilter(page, date);
+  // The caret opens a small menu first; choosing this item opens the date/status panel.
+  await advancedHeading.click();
   const advancedSearch = page.getByRole('button', { name: /tìm kiếm nâng cao/i });
+  await advancedSearch.waitFor({ state: 'visible', timeout: 10_000 });
+
+  await setTodayDateFilter(page, date);
   await advancedSearch.click();
   await page.waitForTimeout(1_000);
   return date;
