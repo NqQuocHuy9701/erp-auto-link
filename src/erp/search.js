@@ -87,7 +87,7 @@ export async function searchClasses(page, classCode) {
   await input.fill(classCode);
   await page.getByRole('button', { name: /^tìm kiếm$/i }).click();
   // The old empty-state message can remain visible while the ERP refreshes rows.
-  await page.waitForTimeout(1_000);
+  await page.waitForTimeout(3_000);
   const expectedCode = classCode.trim();
   const emptyState = page.getByText(/không tìm thấy kết quả|không có dữ liệu/i).first();
   const deadline = Date.now() + 15_000;
