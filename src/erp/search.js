@@ -1,14 +1,23 @@
 import { normalizeTimeRange } from '../services/matching.js';
 
-const ADVANCED_TITLE = 'Tìm kiếm nâng cao';
-
 async function clickAdvancedToggle(page) {
   const searchButton = page.getByRole('button', { name: /^tìm kiếm$/i }).first();
   await searchButton.waitFor({ state: 'visible' });
+  const buttonGroup = searchButton.locator('xpath=..');
+  const groupControls = buttonGroup.locator('button:visible, [role="button"]:visible, a:visible');
+  if (await groupControls.count() > 1) {
+    await groupControls.last().click();
+    return;
+  }
+
+  const caret = buttonGroup.locator('.mdi-menu-down:visible, .mdi-chevron-down:visible, .v-icon:visible, i:visible, svg:visible').last();
+  if (await caret.count()) {
+    await caret.click();
+    return;
+  }
+
   const bounds = await searchButton.boundingBox();
   if (!bounds) throw new Error('Could not locate the visible ERP search dropdown arrow.');
-  // The ERP renders the label and dropdown caret in one split button. Clicking
-  // near the right edge opens advanced search; the center submits basic search.
   await page.mouse.click(bounds.x + bounds.width - 8, bounds.y + bounds.height / 2);
 }
 
@@ -58,16 +67,11 @@ export function vietnamToday(now = new Date()) {
 }
 
 export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
-  const advancedHeading = page.getByText(ADVANCED_TITLE, { exact: true }).filter({ visible: true }).first();
-  if (!(await advancedHeading.isVisible().catch(() => false))) {
+  const advancedSearch = page.getByRole('button', { name: /tìm kiếm nâng cao/i }).filter({ visible: true }).first();
+  if (!(await advancedSearch.isVisible().catch(() => false))) {
     await clickAdvancedToggle(page);
-    await advancedHeading.waitFor({ state: 'visible', timeout: 10_000 });
+    await advancedSearch.waitFor({ state: 'visible', timeout: 10_000 });
   }
-
-  // The caret opens a small menu first; choosing this item opens the date/status panel.
-  await advancedHeading.click();
-  const advancedSearch = page.getByRole('button', { name: /tìm kiếm nâng cao/i });
-  await advancedSearch.waitFor({ state: 'visible', timeout: 10_000 });
 
   await setTodayDateFilter(page, date);
   await advancedSearch.click();
