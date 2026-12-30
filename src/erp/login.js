@@ -7,13 +7,26 @@ export class HumanInterventionRequiredError extends Error {
 
 const humanVerificationText = /captcha|mã\s*(otp|xác minh|xác thực)|one[- ]time password/iu;
 
+async function fieldByLabelOrType(labelLocator, typeLocator, fieldName) {
+  const labeledCount = await labelLocator.count();
+  if (labeledCount === 1) return labelLocator;
+  const typedCount = await typeLocator.count();
+  if (typedCount === 1) return typeLocator;
+  throw new Error(`Could not uniquely identify the ERP ${fieldName} field (label matches: ${labeledCount}, visible input matches: ${typedCount}).`);
+}
+
 export async function loginToErp(page, { username, password }) {
   if (!username || !password) throw new Error('ERP_USERNAME and ERP_PASSWORD are required.');
-  const usernameInput = page.getByLabel(/tên đăng nhập/i);
-  const passwordInput = page.getByLabel(/mật khẩu/i);
-  if (await usernameInput.count() !== 1 || await passwordInput.count() !== 1) {
-    throw new Error('Could not uniquely identify the ERP username and password fields by their visible labels.');
-  }
+  const usernameInput = await fieldByLabelOrType(
+    page.getByLabel(/tên đăng nhập/i),
+    page.locator('input[type="text"]:visible, input[type="email"]:visible, input:not([type]):visible'),
+    'username',
+  );
+  const passwordInput = await fieldByLabelOrType(
+    page.getByLabel(/mật khẩu/i),
+    page.locator('input[type="password"]:visible'),
+    'password',
+  );
   await usernameInput.fill(username);
   await passwordInput.fill(password);
   await page.getByRole('button', { name: /đăng nhập/i }).click();
