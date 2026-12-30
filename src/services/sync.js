@@ -9,7 +9,7 @@ export async function syncClassLinks({ page, records, config, logger, today = vi
   await applyTodayAllocatedFilter(page, today);
   logger.info('ERP advanced search applied for today and allocation status “Đã phân bổ”.', { date: today });
 
-  const summary = { matched: 0, notFound: 0, timeMismatch: 0, ambiguous: 0, failed: 0, written: 0, dryRun: 0 };
+  const summary = { matched: 0, notFound: 0, timeMismatch: 0, ambiguous: 0, failed: 0, noAvailableLinks: 0, written: 0, dryRun: 0 };
   for (const record of records) {
     if (!record.classCode || !record.classTimeSlots?.length) continue;
     try {
@@ -38,6 +38,13 @@ export async function syncClassLinks({ page, records, config, logger, today = vi
         const url = await copyClassUrl(page, result.row);
         if (!isValidClassInUrl(url)) throw new Error('Copied ClassIn link did not pass HTTPS URL validation.');
         matchesWithLinks.push({ ...result, url });
+      }
+      if (!matchesWithLinks.some(({ url }) => url)) {
+        summary.noAvailableLinks += 1;
+        logger.warn('No ClassIn login link was available for this class; the teacher-link cell was left unchanged.', {
+          rowNumber: record.rowNumber, classCode: record.classCode,
+        });
+        continue;
       }
       const value = formatClassInLinks(matchesWithLinks);
       const update = await updateClassLink({

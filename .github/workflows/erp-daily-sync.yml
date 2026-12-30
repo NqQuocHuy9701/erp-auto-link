@@ -13,6 +13,14 @@ on:
           - 'true'
           - 'false'
         default: 'true'
+      clear_status_only:
+        description: 'Clear only ended-status messages previously written into teacher-link cells'
+        required: true
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+        default: 'false'
 
 permissions:
   contents: read
@@ -50,7 +58,17 @@ jobs:
       - name: Check syntax and tests
         run: npm run check && npm test
 
+      - name: Clear status-only teacher-link cells from earlier runs
+        if: github.event_name == 'workflow_dispatch' && inputs.clear_status_only == 'true'
+        run: npm run sheets:clear-status-only
+        env:
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          SPREADSHEET_ID: 1TNBPfE3a2Hpsfz2ntC0DkTnNZs_7F9ulZmaHLFyyUzU
+          SHEET_GID: 558501799
+          DRY_RUN: 'false'
+
       - name: Read today's allocated ERP classes and sync ClassIn links
+        if: github.event_name != 'workflow_dispatch' || inputs.clear_status_only != 'true'
         run: npm run erp:sync
         env:
           ERP_URL: ${{ secrets.ERP_URL }}
