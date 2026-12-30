@@ -15,7 +15,7 @@ try {
   validateConfig(config, { requireErp: true });
   ({ browser, page } = await launchErpBrowser());
   await page.goto(config.erpUrl, { waitUntil: 'domcontentloaded' });
-  await loginToErp(page, { username: config.erpUsername, password: config.erpPassword });
+  await loginToErp(page, { username: config.cognitoUsername, password: config.cognitoPassword });
   await navigateToTargetScreen(page, config.erpUrl);
   logger.info('ERP login and operational-class screen check succeeded.');
 } catch (error) {

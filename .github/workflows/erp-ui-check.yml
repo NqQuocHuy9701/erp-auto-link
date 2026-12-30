@@ -37,8 +37,8 @@ jobs:
         run: npm run erp:check
         env:
           ERP_URL: ${{ secrets.ERP_URL }}
-          ERP_USERNAME: ${{ secrets.ERP_USERNAME }}
-          ERP_PASSWORD: ${{ secrets.ERP_PASSWORD }}
+          COGNITO_USERNAME: ${{ secrets.COGNITO_USERNAME }}
+          COGNITO_PASSWORD: ${{ secrets.COGNITO_PASSWORD }}
           DRY_RUN: 'true'
           LOG_LEVEL: info
 

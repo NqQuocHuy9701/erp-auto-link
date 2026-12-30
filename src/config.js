@@ -19,6 +19,8 @@ export function loadConfig(env = process.env) {
     erpUrl: env.ERP_URL?.trim() || '',
     erpUsername: env.ERP_USERNAME?.trim() || '',
     erpPassword: env.ERP_PASSWORD || '',
+    cognitoUsername: env.COGNITO_USERNAME?.trim() || '',
+    cognitoPassword: env.COGNITO_PASSWORD || '',
     googleServiceAccount: env.GOOGLE_SERVICE_ACCOUNT || '',
     spreadsheetId: env.SPREADSHEET_ID?.trim() || DEFAULT_SPREADSHEET_ID,
     sheetGid: positiveInteger(env.SHEET_GID ?? DEFAULT_SHEET_GID, 'SHEET_GID'),
@@ -31,8 +33,8 @@ export function validateConfig(config, { requireErp = false, requireSheets = fal
   const missing = [];
   if (requireErp) {
     if (!config.erpUrl) missing.push('ERP_URL');
-    if (!config.erpUsername) missing.push('ERP_USERNAME');
-    if (!config.erpPassword) missing.push('ERP_PASSWORD');
+    if (!config.cognitoUsername) missing.push('COGNITO_USERNAME');
+    if (!config.cognitoPassword) missing.push('COGNITO_PASSWORD');
   }
   if (requireSheets) {
     if (!config.googleServiceAccount) missing.push('GOOGLE_SERVICE_ACCOUNT');

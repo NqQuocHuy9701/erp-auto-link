@@ -26,7 +26,7 @@ npm start
 
 Run `npm test` for the independent matching and URL validation checks. Exact matches preserve one link per ERP time row; a two-shift class is formatted as two labeled lines (`Ca sáng` and `Ca chiều`) for its column F cell.
 
-`npm run erp:check` is the manual Phase 3 browser check. It opens the configured ERP URL, fills the visible username/password fields, and confirms the operational-class search screen is available. It stops if CAPTCHA or one-time verification appears. The matching GitHub Actions workflow is manual only; it does not search classes or change the spreadsheet.
+`npm run erp:check` is the manual Phase 3 browser check. It opens the configured ERP URL, fills the AWS Cognito username/password fields from `COGNITO_USERNAME` and `COGNITO_PASSWORD`, and confirms the operational-class search screen is available. It stops if CAPTCHA or one-time verification appears. The matching GitHub Actions workflow is manual only; it does not search classes or change the spreadsheet.
 
 ## Configuration reserved for later phases
 
