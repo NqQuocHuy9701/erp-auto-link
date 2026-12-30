@@ -9,34 +9,32 @@ async function clickAdvancedToggle(page) {
   await caretButton.click();
 }
 
-async function setTodayDateFilter(page, date) {
-  const dateInputs = page.locator('input[type="date"]:visible');
-  const dateCount = await dateInputs.count();
-  if (dateCount >= 2) {
-    await dateInputs.nth(0).fill(date);
-    await dateInputs.nth(1).fill(date);
-    return;
-  }
-  if (dateCount === 1) {
-    await dateInputs.first().fill(date);
-    return;
-  }
+export function isTodayDateRange(value, date) {
+  const [year, month, day] = date.split('-');
+  const formattedDate = `${day}/${month}/${year}`;
+  const dateRangePattern = new RegExp(`${formattedDate}\\s*[~–-]\\s*${formattedDate}`, 'u');
+  return dateRangePattern.test(String(value ?? ''));
+}
+
+async function ensureTodayDateFilter(page, date) {
+  const [year, month, day] = date.split('-');
+  const formattedDate = `${day}/${month}/${year}`;
+  const dateRangePattern = new RegExp(`${formattedDate}\\s*[~–-]\\s*${formattedDate}`, 'u');
+  const matchingText = page.getByText(dateRangePattern).filter({ visible: true }).first();
+  if (await matchingText.isVisible().catch(() => false)) return;
 
   const visibleInputs = await page.locator('input:visible').all();
-  const candidates = [];
   for (const input of visibleInputs) {
-    const type = (await input.getAttribute('type')) ?? 'text';
-    const placeholder = (await input.getAttribute('placeholder')) ?? '';
-    const value = (await input.inputValue().catch(() => ''));
-    if (type === 'text' && !/class code|mã gv|tên gv/i.test(placeholder)) candidates.push({ input, value });
+    const value = await input.inputValue().catch(() => '');
+    if (dateRangePattern.test(value) || value === date) return;
   }
-  const dateCandidates = candidates.filter(({ value }) => /\d{1,2}\/\d{1,2}\/\d{4}/u.test(value));
-  if (dateCandidates.length !== 1) {
-    throw new Error(`Could not uniquely identify the advanced-search date field (date-valued inputs: ${dateCandidates.length}; other text inputs: ${candidates.length}).`);
+
+  const dayText = page.getByText('Ngày học', { exact: true }).filter({ visible: true }).first();
+  for (let depth = 1; depth <= 4; depth += 1) {
+    const ancestorText = await dayText.locator(`xpath=ancestor::*[${depth}]`).innerText().catch(() => '');
+    if (dateRangePattern.test(ancestorText)) return;
   }
-  const [year, month, day] = date.split('-');
-  await dateCandidates[0].input.fill(`${day}/${month}/${year} ~ ${day}/${month}/${year}`);
-  await dateCandidates[0].input.press('Tab');
+  throw new Error('ERP advanced search did not show today as the selected class date.');
 }
 
 export function vietnamToday(now = new Date()) {
@@ -54,7 +52,7 @@ export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
     await advancedSearch.waitFor({ state: 'visible', timeout: 10_000 });
   }
 
-  await setTodayDateFilter(page, date);
+  await ensureTodayDateFilter(page, date);
   await advancedSearch.click();
   await page.waitForTimeout(1_000);
   return date;
