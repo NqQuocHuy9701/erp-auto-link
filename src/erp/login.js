@@ -103,6 +103,13 @@ export async function loginToErpApp(page, { username, password }) {
   await usernameInput.fill(username);
   await passwordInput.fill(password);
   await page.getByRole('button', { name: /đăng nhập/i }).click();
-  await searchInput.waitFor({ state: 'visible', timeout: 25_000 });
+  const policyConsent = page.getByText(/tôi đã đọc và đồng ý với bộ quy tắc ứng xử/i).first();
+  const targetVisible = searchInput.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'target').catch(() => null);
+  const consentVisible = policyConsent.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'consent').catch(() => null);
+  const outcome = await Promise.race([targetVisible, consentVisible]);
+  if (outcome === 'consent') {
+    throw new HumanInterventionRequiredError('ERP requires the user to review and accept its code of conduct before continuing.');
+  }
+  if (outcome !== 'target') throw new Error('ERP login completed without showing the class search screen.');
   return { loggedIn: true, alreadyOnTarget: false };
 }

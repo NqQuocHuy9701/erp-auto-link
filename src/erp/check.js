@@ -34,13 +34,19 @@ try {
   logger.error('ERP UI check failed.', { error: error.message });
   if (page) {
     try {
-      const artifactDirectory = resolve('artifacts');
-      await mkdir(artifactDirectory, { recursive: true });
-      await page.screenshot({
-        path: resolve(artifactDirectory, 'erp-ui-check-failure.png'),
-        animations: 'disabled',
-        mask: [page.locator('input'), page.getByRole('row')],
-      });
+      const bodyText = await page.locator('body').innerText();
+      const hasProfileDetails = /thông tin cá nhân|thông tin tài khoản|mã đăng ký telegram/iu.test(bodyText);
+      if (!hasProfileDetails) {
+        const artifactDirectory = resolve('artifacts');
+        await mkdir(artifactDirectory, { recursive: true });
+        await page.screenshot({
+          path: resolve(artifactDirectory, 'erp-ui-check-failure.png'),
+          animations: 'disabled',
+          mask: [page.locator('input'), page.getByRole('row')],
+        });
+      } else {
+        logger.info('Skipped failure screenshot because the current page contains ERP profile details.');
+      }
     } catch (screenshotError) {
       logger.warn('Could not capture the masked ERP failure screenshot.', { error: screenshotError.message });
     }
