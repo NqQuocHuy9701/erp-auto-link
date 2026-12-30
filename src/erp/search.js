@@ -55,6 +55,12 @@ export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
   }
 
   await ensureTodayDateFilter(page, date);
+  const visibleSelects = await page.locator('.v-select:visible').all();
+  const selectState = await Promise.all(visibleSelects.map(async (select) => ({
+    text: (await select.innerText().catch(() => '')).trim(),
+    inputValue: await select.locator('input:visible').first().inputValue().catch(() => ''),
+  })));
+  console.log(`ERP_ADVANCED_FILTERS ${JSON.stringify({ date, selectCount: visibleSelects.length, selectState })}`);
   await advancedSearch.click();
   await page.waitForTimeout(1_000);
   return date;
