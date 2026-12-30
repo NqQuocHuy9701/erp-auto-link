@@ -4,6 +4,11 @@ async function clickAdvancedToggle(page) {
   const searchButton = page.getByRole('button', { name: /^tìm kiếm$/i }).first();
   await searchButton.waitFor({ state: 'visible' });
   const buttonGroup = searchButton.locator('xpath=..');
+  const controlShape = await searchButton.evaluate((element) => ({
+    button: { tag: element.tagName, className: element.className, rect: (() => { const rect = element.getBoundingClientRect(); return { x: rect.x, y: rect.y, width: rect.width, height: rect.height }; })(), html: element.outerHTML.slice(0, 1200) },
+    parent: { tag: element.parentElement?.tagName, className: element.parentElement?.className, children: [...(element.parentElement?.children ?? [])].map((child) => ({ tag: child.tagName, className: child.className, role: child.getAttribute('role'), ariaLabel: child.getAttribute('aria-label'), text: child.textContent?.trim().slice(0, 70), html: child.outerHTML.slice(0, 450) })) },
+  }));
+  console.log(`ERP_SEARCH_CONTROLS ${JSON.stringify(controlShape)}`);
   const groupControls = buttonGroup.locator('button:visible, [role="button"]:visible, a:visible');
   if (await groupControls.count() > 1) {
     await groupControls.last().click();
