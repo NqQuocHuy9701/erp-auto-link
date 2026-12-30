@@ -1,5 +1,7 @@
 import { normalizeTimeRange } from '../services/matching.js';
 
+let emittedEmptySearchDiagnostic = false;
+
 async function clickAdvancedToggle(page) {
   const searchButton = page.getByRole('button', { name: /^tìm kiếm$/i }).first();
   await searchButton.waitFor({ state: 'visible' });
@@ -92,7 +94,21 @@ export async function searchClasses(page, classCode) {
   while (Date.now() < deadline) {
     const results = await visibleTableResults(page, expectedCode);
     if (results.length) return results;
-    if (await emptyState.isVisible().catch(() => false)) return [];
+    if (await emptyState.isVisible().catch(() => false)) {
+      if (process.env.GITHUB_ACTIONS === 'true' && !emittedEmptySearchDiagnostic) {
+        emittedEmptySearchDiagnostic = true;
+        const rows = await page.getByRole('row').all();
+        const visibleRows = [];
+        for (const row of rows) {
+          if (!(await row.isVisible().catch(() => false))) continue;
+          const cells = await row.getByRole('cell').all();
+          const values = await Promise.all(cells.map((cell) => cell.innerText().catch(() => '')));
+          visibleRows.push({ cellCount: cells.length, hasExactCode: values.some((value) => value.trim() === expectedCode), hasTime: values.some((value) => Boolean(timeFromCell(value))) });
+        }
+        console.log(`ERP_SEARCH_EMPTY_DIAGNOSTIC ${JSON.stringify({ visibleRowCount: visibleRows.length, visibleRows, emptyStateVisible: true })}`);
+      }
+      return [];
+    }
     await page.waitForTimeout(250);
   }
   throw new Error('ERP class search did not show a result or an empty state before timeout.');
