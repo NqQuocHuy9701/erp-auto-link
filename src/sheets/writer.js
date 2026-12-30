@@ -1,8 +1,15 @@
 import { resolveSheetTitle, sheetsRequest } from './reader.js';
 
 export function containsOnlyEndedShiftStatuses(value) {
-  const lines = String(value ?? '').split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
-  return lines.length > 0 && lines.every((line) => /^Ca (?:sáng|chiều)\s*\([^)]*\):\s*Buổi học đã kết thúc$/iu.test(line));
+  const lines = String(value ?? '')
+    .replace(/[\u200B-\u200F\uFEFF]/gu, '')
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 && lines.every((line) => (
+    /buổi học đã kết thúc/iu.test(line)
+      && !/(?:https?:\/\/|classin:\/\/)/iu.test(line)
+  ));
 }
 
 export async function updateClassLink({ spreadsheetId, sheetGid, serviceAccountJson, rowNumber, value, dryRun = true }) {
