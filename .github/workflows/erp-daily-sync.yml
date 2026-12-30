@@ -47,12 +47,14 @@ jobs:
         run: npm ci
 
       - name: Cache Playwright Chromium
+        if: github.event_name != 'workflow_dispatch' || inputs.clear_status_only != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
 
       - name: Install Chromium
+        if: github.event_name != 'workflow_dispatch' || inputs.clear_status_only != 'true'
         run: npx playwright install --with-deps chromium
 
       - name: Check syntax and tests
