@@ -2,9 +2,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadConfig, validateConfig } from '../config.js';
 import { launchErpBrowser } from './browser.js';
-import { loginToCognito, loginToErpApp, OtpRequiredError, submitCognitoOtp } from './login.js';
-import { requestOtpViaTelegram } from './telegram-otp.js';
-import { navigateToTargetScreen } from './navigation.js';
+import { openAuthenticatedTarget } from './session.js';
 import { createLogger } from '../utils/logger.js';
 
 const config = loadConfig();
@@ -15,20 +13,7 @@ let page;
 try {
   validateConfig(config, { requireErp: true });
   ({ browser, page } = await launchErpBrowser());
-  await page.goto(config.erpUrl, { waitUntil: 'domcontentloaded' });
-  try {
-    await loginToCognito(page, { username: config.cognitoUsername, password: config.cognitoPassword });
-  } catch (error) {
-    if (!(error instanceof OtpRequiredError)) throw error;
-    const code = await requestOtpViaTelegram({
-      botToken: config.telegramBotToken,
-      chatId: config.telegramChatId,
-      waitSeconds: config.otpWaitSeconds,
-    });
-    await submitCognitoOtp(page, code);
-  }
-  await loginToErpApp(page, { username: config.erpUsername, password: config.erpPassword });
-  await navigateToTargetScreen(page, config.erpUrl);
+  await openAuthenticatedTarget(page, config);
   logger.info('ERP login and operational-class screen check succeeded.');
 } catch (error) {
   logger.error('ERP UI check failed.', { error: error.message });

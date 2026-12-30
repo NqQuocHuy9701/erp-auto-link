@@ -16,8 +16,9 @@ async function telegramCall(botToken, method, body, timeoutMs = 25_000) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
-    throw new Error(`Telegram ${method} request failed or timed out.`);
+  } catch (error) {
+    const causeCode = error?.cause?.code ?? error?.code ?? error?.name ?? 'unknown';
+    throw new Error(`Telegram ${method} network request failed or timed out (cause: ${String(causeCode).slice(0, 48)}).`);
   }
   if (!response.ok) throw new Error(`Telegram ${method} request failed (HTTP ${response.status}).`);
   const result = await response.json();

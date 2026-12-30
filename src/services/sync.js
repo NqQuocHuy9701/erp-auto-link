@@ -1,4 +1,60 @@
-// Phase 5: coordinate ERP result handling and column-F-only synchronization.
-export async function syncClassLinks() {
-  throw new Error('Link synchronization is not implemented until Phase 5.');
+import { copyClassUrl } from '../erp/clipboard.js';
+import { searchClasses, applyTodayAllocatedFilter, vietnamToday } from '../erp/search.js';
+import { formatClassInLinks, matchClassResult } from './matching.js';
+import { updateClassLink } from '../sheets/writer.js';
+import { isValidClassInUrl } from '../utils/validators.js';
+
+export async function syncClassLinks({ page, records, config, logger, today = vietnamToday() }) {
+  if (!Array.isArray(records)) throw new Error('Sheet class records must be an array.');
+  await applyTodayAllocatedFilter(page, today);
+  logger.info('ERP advanced search applied for today; ERP allocation status filter was left at its default.', { date: today });
+
+  const summary = { matched: 0, notFound: 0, timeMismatch: 0, ambiguous: 0, failed: 0, written: 0, dryRun: 0 };
+  for (const record of records) {
+    if (!record.classCode || !record.classTimeSlots?.length) continue;
+    try {
+      const erpResults = await searchClasses(page, record.classCode);
+      const match = matchClassResult({
+        classCode: record.classCode,
+        classTimeSlots: record.classTimeSlots,
+        erpResults,
+      });
+      if (match.status !== 'MATCHED') {
+        summary[match.status === 'NOT_FOUND' ? 'notFound' : match.status === 'TIME_MISMATCH' ? 'timeMismatch' : 'ambiguous'] += 1;
+        logger.warn('ERP class row was left unchanged because an exact code/time match was not found.', {
+          rowNumber: record.rowNumber, classCode: record.classCode, status: match.status,
+        });
+        continue;
+      }
+
+      const matchesWithLinks = [];
+      for (const result of match.matches) {
+        const url = await copyClassUrl(page, result.row);
+        if (!isValidClassInUrl(url)) throw new Error('Copied ClassIn link did not pass HTTPS URL validation.');
+        matchesWithLinks.push({ ...result, url });
+      }
+      const value = formatClassInLinks(matchesWithLinks);
+      const update = await updateClassLink({
+        spreadsheetId: config.spreadsheetId,
+        sheetGid: config.sheetGid,
+        serviceAccountJson: config.googleServiceAccount,
+        rowNumber: record.rowNumber,
+        value,
+        dryRun: config.dryRun,
+      });
+      summary.matched += 1;
+      if (update.dryRun) summary.dryRun += 1;
+      else summary.written += 1;
+      logger.info(update.dryRun ? 'Exact ERP links found; dry run left the Sheet unchanged.' : 'Exact ERP links written to the class row.', {
+        rowNumber: record.rowNumber, classCode: record.classCode, shifts: matchesWithLinks.length,
+        range: update.range, dryRun: update.dryRun,
+      });
+    } catch (error) {
+      summary.failed += 1;
+      logger.error('ERP link lookup failed for a class; its Sheet cell was left unchanged.', {
+        rowNumber: record.rowNumber, classCode: record.classCode, error: error.message,
+      });
+    }
+  }
+  return summary;
 }

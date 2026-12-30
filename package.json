@@ -11,8 +11,9 @@
     "start": "node src/main.js",
     "sheets:dry-run": "node src/sheets/dry-run.js",
     "erp:check": "node src/erp/check.js",
+    "erp:sync": "node src/erp/sync.js",
     "test": "node --test",
-    "check": "node --check src/main.js && node --check src/config.js && node --check src/sheets/reader.js && node --check src/sheets/writer.js && node --check src/sheets/dry-run.js && node --check src/erp/browser.js && node --check src/erp/login.js && node --check src/erp/navigation.js && node --check src/erp/check.js && node --check src/erp/telegram-otp.js && node --check src/services/matching.js && node --check src/utils/validators.js && node --check src/utils/logger.js"
+    "check": "node --check src/main.js && node --check src/config.js && node --check src/sheets/reader.js && node --check src/sheets/writer.js && node --check src/sheets/dry-run.js && node --check src/erp/browser.js && node --check src/erp/login.js && node --check src/erp/navigation.js && node --check src/erp/search.js && node --check src/erp/clipboard.js && node --check src/erp/session.js && node --check src/erp/check.js && node --check src/erp/sync.js && node --check src/erp/telegram-otp.js && node --check src/services/matching.js && node --check src/services/sync.js && node --check src/utils/validators.js && node --check src/utils/logger.js"
   },
   "dependencies": {
     "playwright": "1.66.1"

@@ -104,12 +104,19 @@ export async function loginToErpApp(page, { username, password }) {
   await passwordInput.fill(password);
   await page.getByRole('button', { name: /đăng nhập/i }).click();
   const policyConsent = page.getByText(/tôi đã đọc và đồng ý với bộ quy tắc ứng xử/i).first();
+  const profileVisible = page.getByText(/^thông tin cá nhân$/i).first();
   const targetVisible = searchInput.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'target').catch(() => null);
   const consentVisible = policyConsent.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'consent').catch(() => null);
-  const outcome = await Promise.race([targetVisible, consentVisible]);
-  if (outcome === 'consent') {
-    throw new HumanInterventionRequiredError('ERP requires the user to review and accept its code of conduct before continuing.');
+  const profileShown = profileVisible.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'profile').catch(() => null);
+  const outcome = await Promise.race([targetVisible, consentVisible, profileShown]);
+  if (await policyConsent.isVisible().catch(() => false)) {
+    const consentCheckbox = page.getByRole('checkbox', { name: /tôi đã đọc và đồng ý với bộ quy tắc ứng xử/i });
+    if (await consentCheckbox.count() !== 1 || !(await consentCheckbox.isChecked())) {
+      throw new HumanInterventionRequiredError('ERP requires the user to review and accept its code of conduct before continuing.');
+    }
   }
-  if (outcome !== 'target') throw new Error('ERP login completed without showing the class search screen.');
-  return { loggedIn: true, alreadyOnTarget: false };
+  if (outcome !== 'target' && outcome !== 'profile' && outcome !== 'consent') {
+    throw new Error('ERP login completed without showing a recognized post-login screen.');
+  }
+  return { loggedIn: true, alreadyOnTarget: outcome === 'target' };
 }

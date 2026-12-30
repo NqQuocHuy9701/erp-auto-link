@@ -1,6 +1,6 @@
 # ERP Auto Link Agent
 
-Node.js project for the ERP Auto Link Agent. **Phase 1 is complete and Phase 2 Google Sheets modules are implemented**: resolving a worksheet by GID, reading columns C and D, and updating one requested cell in column F with dry-run enabled by default. Live access has not yet been verified because service account credentials are not configured. ERP automation and scheduled deployment remain later phases.
+Node.js project for the ERP Auto Link Agent. It reads class codes and time slots from columns C and D, signs in to the ERP, and writes exact ClassIn links to column F. Daily scheduled sync is configured for 08:00 Vietnam time.
 
 ## Requirements
 
@@ -24,9 +24,11 @@ npm start
 
 `npm start` reports configuration and exits without connecting to external services. `npm run sheets:dry-run` reads columns C and D and logs the rows without changing the spreadsheet. Consecutive time cells under a vertically merged class code are retained as separate `classTimeSlots` for that class, with the class code's source row preserved for later column F updates. A manual GitHub Actions workflow runs this command with the `GOOGLE_SERVICE_ACCOUNT` repository secret. The Sheets functions are available from `src/sheets/reader.js` and `src/sheets/writer.js`. The writer defaults to dry-run and only writes a single F cell when called with `dryRun: false`. The implementation uses Node.js built-in crypto and fetch, so it adds no external package dependency.
 
-Run `npm test` for the independent matching and URL validation checks. Exact matches preserve one link per ERP time row; a two-shift class is formatted as two labeled lines (`Ca sáng` and `Ca chiều`) for its column F cell.
+Run `npm test` for the independent matching, date, and URL validation checks. Exact matches preserve one link per ERP time row; a two-shift class is formatted as two labeled lines (`Ca sáng` and `Ca chiều`) for its column F cell. A class is left unchanged unless its exact code and every expected time slot match uniquely and every copied link is a valid HTTPS URL.
 
-`npm run erp:check` is the manual Phase 3 browser check. It opens the configured ERP URL, signs in to AWS Cognito with `COGNITO_USERNAME` and `COGNITO_PASSWORD`, waits up to `OTP_WAIT_SECONDS` (default 180, maximum 300) for a 6-digit `/otp 123456` reply from the authorized private Telegram chat when MFA appears, then fills the ERP application login with `ERP_USERNAME` and `ERP_PASSWORD`. The bot token and chat ID are required GitHub Secrets. The OTP is not logged and its Telegram message is deleted on a best-effort basis. The workflow is manual only; it does not search classes or change the spreadsheet.
+`npm run erp:check` signs in and opens the allocation screen without editing the Sheet. `npm run erp:sync` reads the Sheet, signs in to AWS Cognito with `COGNITO_USERNAME` and `COGNITO_PASSWORD`, waits up to `OTP_WAIT_SECONDS` (default 180, maximum 300) for a 6-digit `/otp 123456` reply from the authorized private Telegram chat when MFA appears, then signs in to the ERP with `ERP_USERNAME` and `ERP_PASSWORD`. It opens advanced search, sets only today's date in the `Asia/Ho_Chi_Minh` timezone, leaves the ERP's default allocation status unchanged, and searches each Sheet class code. It copies the unique link for each matching time slot and updates only that class's F cell. Failed or ambiguous matches leave F unchanged.
+
+The `ERP daily ClassIn link sync` workflow runs daily at 08:00 Vietnam time. Scheduled runs write verified links (`DRY_RUN=false`). A manual run defaults to dry-run; select `false` only when you want that manual run to write. If Cognito requests MFA, the workflow waits for `/otp 123456` from the configured private Telegram chat.
 
 ## Configuration reserved for later phases
 
@@ -37,14 +39,12 @@ Run `npm test` for the independent matching and URL validation checks. Exact mat
 | `GOOGLE_SERVICE_ACCOUNT` | Service account JSON supplied securely at runtime |
 | `SPREADSHEET_ID` | Target spreadsheet ID |
 | `SHEET_GID` | Worksheet numeric GID, resolved through Sheets API |
-| `DRY_RUN` | Defaults to `true`; no cell is changed in this mode |
+| `DRY_RUN` | `true` prevents Sheet writes; scheduled workflow sets `false`, manual workflow defaults to `true` |
 | `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` |
 
-## Planned modules
+## Modules
 
-- `src/sheets`: GID-based worksheet reading and column F writing (Phase 2)
-- `src/erp`: browser, login, navigation, search, and clipboard (Phases 3–5)
-- `src/services`: strict matching and synchronization (Phases 4–5)
-- `src/utils`: logging and validation
-
-Live Sheets access needs valid service account credentials and spreadsheet sharing. The supplied ERP screenshot identifies the operational-class page, but exact filter controls and the ClassIn Copy action still need confirmation during Phase 3 browser inspection.
+- `src/sheets`: GID-based worksheet reading and column F writing
+- `src/erp`: browser, Cognito/ERP login, Telegram OTP, navigation, date search, and clipboard
+- `src/services`: strict code/time matching and synchronization
+- `src/utils`: logging and HTTPS ClassIn URL validation
