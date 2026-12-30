@@ -85,6 +85,7 @@ export async function searchClasses(page, classCode) {
   const input = page.getByPlaceholder(/tìm kiếm theo class code/i);
   await input.waitFor({ state: 'visible' });
   await input.fill(classCode);
+  const inputContainsExpectedCode = (await input.inputValue()).trim() === classCode.trim();
   await page.getByRole('button', { name: /^tìm kiếm$/i }).click();
   // The old empty-state message can remain visible while the ERP refreshes rows.
   await page.waitForTimeout(3_000);
@@ -105,7 +106,7 @@ export async function searchClasses(page, classCode) {
           const values = await Promise.all(cells.map((cell) => cell.innerText().catch(() => '')));
           visibleRows.push({ cellCount: cells.length, hasExactCode: values.some((value) => value.trim() === expectedCode), hasTime: values.some((value) => Boolean(timeFromCell(value))) });
         }
-        console.log(`ERP_SEARCH_EMPTY_DIAGNOSTIC ${JSON.stringify({ visibleRowCount: visibleRows.length, visibleRows, emptyStateVisible: true })}`);
+        console.log(`ERP_SEARCH_EMPTY_DIAGNOSTIC ${JSON.stringify({ inputContainsExpectedCode, visibleRowCount: visibleRows.length, visibleRows, emptyStateVisible: true })}`);
       }
       return [];
     }
