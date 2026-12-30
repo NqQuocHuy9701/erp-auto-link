@@ -1,0 +1,46 @@
+# ERP Auto Link Agent
+
+Node.js project for the ERP Auto Link Agent. **Phase 1 is complete and Phase 2 Google Sheets modules are implemented**: resolving a worksheet by GID, reading columns C and D, and updating one requested cell in column F with dry-run enabled by default. Live access has not yet been verified because service account credentials are not configured. ERP automation and scheduled deployment remain later phases.
+
+## Requirements
+
+- Node.js 20 or newer
+- npm
+
+## Setup
+
+```sh
+npm install
+```
+
+Copy `.env.example` to `.env` for local configuration. Keep credentials out of source control. Set `GOOGLE_SERVICE_ACCOUNT` to service account JSON and share the spreadsheet with its `client_email` as an Editor. Prefer a secure environment variable or GitHub Secret; do not add a service account key file to the repository.
+
+## Run and check
+
+```sh
+npm run check
+npm start
+```
+
+The startup command reports configuration and exits without connecting to external services. The Sheets functions are available from `src/sheets/reader.js` and `src/sheets/writer.js`. The writer defaults to dry-run and only writes a single F cell when called with `dryRun: false`. The implementation uses Node.js built-in crypto and fetch, so it adds no external package dependency.
+
+## Configuration reserved for later phases
+
+| Variable | Purpose |
+| --- | --- |
+| `ERP_URL` | ERP browser entry URL: `https://erp-tutor-city.vuihoc.vn/tutor/operational-class` |
+| `ERP_USERNAME` / `ERP_PASSWORD` | ERP credentials |
+| `GOOGLE_SERVICE_ACCOUNT` | Service account JSON supplied securely at runtime |
+| `SPREADSHEET_ID` | Target spreadsheet ID |
+| `SHEET_GID` | Worksheet numeric GID, resolved through Sheets API |
+| `DRY_RUN` | Defaults to `true`; no cell is changed in this mode |
+| `LOG_LEVEL` | `debug`, `info`, `warn`, or `error` |
+
+## Planned modules
+
+- `src/sheets`: GID-based worksheet reading and column F writing (Phase 2)
+- `src/erp`: browser, login, navigation, search, and clipboard (Phases 3–5)
+- `src/services`: strict matching and synchronization (Phases 4–5)
+- `src/utils`: logging and validation
+
+Live Sheets access needs valid service account credentials and spreadsheet sharing. The supplied ERP screenshot identifies the operational-class page, but exact filter controls and the ClassIn Copy action still need confirmation during Phase 3 browser inspection.
