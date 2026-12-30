@@ -45,8 +45,8 @@ async function waitForCredentialFields(page, { usernamePattern, passwordPattern,
 export async function loginToCognito(page, { username, password }) {
   if (!username || !password) throw new Error('COGNITO_USERNAME and COGNITO_PASSWORD are required.');
   const { usernameInput, passwordInput } = await waitForCredentialFields(page, {
-    usernamePattern: /username/i,
-    passwordPattern: /password/i,
+    usernamePattern: /^username$/i,
+    passwordPattern: /^password$/i,
     usernameTypes: 'input[type="text"]:visible, input[type="email"]:visible, input:not([type]):visible',
     fieldPrefix: 'Cognito',
   });
@@ -95,8 +95,8 @@ export async function loginToErpApp(page, { username, password }) {
   if (await searchInput.isVisible().catch(() => false)) return { loggedIn: true, alreadyOnTarget: true };
 
   const { usernameInput, passwordInput } = await waitForCredentialFields(page, {
-    usernamePattern: /tên đăng nhập/i,
-    passwordPattern: /mật khẩu/i,
+    usernamePattern: /^tên đăng nhập(?:\.\.\.)?$/i,
+    passwordPattern: /^mật khẩu(?:\.\.\.)?$/i,
     usernameTypes: 'input[type="text"]:visible, input[type="email"]:visible, input:not([type]):visible',
     fieldPrefix: 'ERP',
   });
