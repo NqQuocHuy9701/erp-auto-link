@@ -38,3 +38,11 @@ test('formats two links on separate labeled lines', () => {
   const text = formatClassInLinks(erpResults);
   assert.equal(text, 'Ca sáng (08:30 - 12:00): https://classin.example/morning\nCa chiều (13:30 - 17:30): https://classin.example/afternoon');
 });
+
+test('records an ended morning shift beside the available afternoon link', () => {
+  const text = formatClassInLinks([
+    { classTime: '08:30 - 12:00', status: 'Buổi học đã kết thúc' },
+    { classTime: '13:30 - 17:30', url: 'https://classin.example/afternoon' },
+  ]);
+  assert.equal(text, 'Ca sáng (08:30 - 12:00): Buổi học đã kết thúc\nCa chiều (13:30 - 17:30): https://classin.example/afternoon');
+});

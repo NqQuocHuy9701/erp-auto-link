@@ -87,6 +87,7 @@ export async function searchClasses(page, classCode) {
   await input.fill(classCode);
   const inputContainsExpectedCode = (await input.inputValue()).trim() === classCode.trim();
   await page.getByRole('button', { name: /^tìm kiếm$/i }).click();
+  await input.press('Enter');
   // The old empty-state message can remain visible while the ERP refreshes rows.
   await page.waitForTimeout(3_000);
   const expectedCode = classCode.trim();

@@ -29,6 +29,12 @@ export async function syncClassLinks({ page, records, config, logger, today = vi
 
       const matchesWithLinks = [];
       for (const result of match.matches) {
+        const actionCell = result.row.getByRole('cell').last();
+        const actionText = await actionCell.innerText().catch(() => '');
+        if (/buổi học đã kết thúc/iu.test(actionText)) {
+          matchesWithLinks.push({ ...result, status: 'Buổi học đã kết thúc' });
+          continue;
+        }
         const url = await copyClassUrl(page, result.row);
         if (!isValidClassInUrl(url)) throw new Error('Copied ClassIn link did not pass HTTPS URL validation.');
         matchesWithLinks.push({ ...result, url });

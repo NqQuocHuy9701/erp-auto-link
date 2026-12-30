@@ -47,5 +47,9 @@ function shiftLabel(timeRange) {
 
 export function formatClassInLinks(matches) {
   if (!Array.isArray(matches) || matches.length === 0) throw new Error('At least one matched ClassIn result is required.');
-  return matches.map(({ classTime, url }) => `${shiftLabel(classTime)} (${classTime}): ${url}`).join('\n');
+  return matches.map(({ classTime, url, status }) => {
+    const value = url || status;
+    if (!value) throw new Error(`No link or status is available for class time ${classTime}.`);
+    return `${shiftLabel(classTime)} (${classTime}): ${value}`;
+  }).join('\n');
 }
