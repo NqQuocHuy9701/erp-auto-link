@@ -1,4 +1,9 @@
-// Phase 3: initialize one Playwright Chromium session for visible UI work.
+import { chromium } from 'playwright';
+
 export async function launchErpBrowser() {
-  throw new Error('ERP browser integration is not implemented until Phase 3.');
+  const browser = await chromium.launch({ headless: true });
+  const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15_000);
+  return { browser, context, page };
 }

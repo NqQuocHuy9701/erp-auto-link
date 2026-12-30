@@ -1,4 +1,30 @@
-// Phase 3: login flow and human-verification stop handling.
-export async function loginToErp() {
-  throw new Error('ERP login is not implemented until Phase 3.');
+export class HumanInterventionRequiredError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'HumanInterventionRequiredError';
+  }
+}
+
+const humanVerificationText = /captcha|mã\s*(otp|xác minh|xác thực)|one[- ]time password/iu;
+
+export async function loginToErp(page, { username, password }) {
+  if (!username || !password) throw new Error('ERP_USERNAME and ERP_PASSWORD are required.');
+  const usernameInput = page.getByLabel(/tên đăng nhập/i);
+  const passwordInput = page.getByLabel(/mật khẩu/i);
+  if (await usernameInput.count() !== 1 || await passwordInput.count() !== 1) {
+    throw new Error('Could not uniquely identify the ERP username and password fields by their visible labels.');
+  }
+  await usernameInput.fill(username);
+  await passwordInput.fill(password);
+  await page.getByRole('button', { name: /đăng nhập/i }).click();
+
+  const verification = page.getByText(humanVerificationText).first();
+  const passwordFieldHidden = passwordInput.waitFor({ state: 'hidden', timeout: 25_000 }).then(() => 'logged-in').catch(() => null);
+  const verificationShown = verification.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'human-verification').catch(() => null);
+  const outcome = await Promise.race([passwordFieldHidden, verificationShown]);
+  if (outcome === 'human-verification') {
+    throw new HumanInterventionRequiredError('ERP requested CAPTCHA or one-time verification. Complete it manually; automation stopped.');
+  }
+  if (outcome !== 'logged-in') throw new Error('ERP login did not complete before timeout.');
+  return { loggedIn: true };
 }
