@@ -21,6 +21,9 @@ export function loadConfig(env = process.env) {
     erpPassword: env.ERP_PASSWORD || '',
     cognitoUsername: env.COGNITO_USERNAME?.trim() || '',
     cognitoPassword: env.COGNITO_PASSWORD || '',
+    telegramBotToken: env.TELEGRAM_BOT_TOKEN?.trim() || '',
+    telegramChatId: env.TELEGRAM_CHAT_ID?.trim() || '',
+    otpWaitSeconds: positiveInteger(env.OTP_WAIT_SECONDS ?? '180', 'OTP_WAIT_SECONDS'),
     googleServiceAccount: env.GOOGLE_SERVICE_ACCOUNT || '',
     spreadsheetId: env.SPREADSHEET_ID?.trim() || DEFAULT_SPREADSHEET_ID,
     sheetGid: positiveInteger(env.SHEET_GID ?? DEFAULT_SHEET_GID, 'SHEET_GID'),
@@ -33,8 +36,12 @@ export function validateConfig(config, { requireErp = false, requireSheets = fal
   const missing = [];
   if (requireErp) {
     if (!config.erpUrl) missing.push('ERP_URL');
+    if (!config.erpUsername) missing.push('ERP_USERNAME');
+    if (!config.erpPassword) missing.push('ERP_PASSWORD');
     if (!config.cognitoUsername) missing.push('COGNITO_USERNAME');
     if (!config.cognitoPassword) missing.push('COGNITO_PASSWORD');
+    if (!config.telegramBotToken) missing.push('TELEGRAM_BOT_TOKEN');
+    if (!config.telegramChatId) missing.push('TELEGRAM_CHAT_ID');
   }
   if (requireSheets) {
     if (!config.googleServiceAccount) missing.push('GOOGLE_SERVICE_ACCOUNT');

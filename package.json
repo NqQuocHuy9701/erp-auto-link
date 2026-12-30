@@ -12,7 +12,7 @@
     "sheets:dry-run": "node src/sheets/dry-run.js",
     "erp:check": "node src/erp/check.js",
     "test": "node --test",
-    "check": "node --check src/main.js && node --check src/config.js && node --check src/sheets/reader.js && node --check src/sheets/writer.js && node --check src/sheets/dry-run.js && node --check src/erp/browser.js && node --check src/erp/login.js && node --check src/erp/navigation.js && node --check src/erp/check.js && node --check src/services/matching.js && node --check src/utils/validators.js && node --check src/utils/logger.js"
+    "check": "node --check src/main.js && node --check src/config.js && node --check src/sheets/reader.js && node --check src/sheets/writer.js && node --check src/sheets/dry-run.js && node --check src/erp/browser.js && node --check src/erp/login.js && node --check src/erp/navigation.js && node --check src/erp/check.js && node --check src/erp/telegram-otp.js && node --check src/services/matching.js && node --check src/utils/validators.js && node --check src/utils/logger.js"
   },
   "dependencies": {
     "playwright": "1.66.1"
