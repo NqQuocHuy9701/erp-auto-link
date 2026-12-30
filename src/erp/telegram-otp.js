@@ -26,6 +26,22 @@ async function telegramCall(botToken, method, body, timeoutMs = 25_000) {
   return result.result;
 }
 
+export async function retryTelegramGetUpdates(request, { maxAttempts = 6, baseDelayMs = 2_000 } = {}) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await request();
+    } catch (error) {
+      const isConflict = /getUpdates request failed \(HTTP 409\)/u.test(String(error?.message ?? error));
+      if (!isConflict) throw error;
+      if (attempt === maxAttempts) {
+        throw new Error('Telegram has another active getUpdates poller (HTTP 409). Stop the other poller and run again.');
+      }
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs * attempt));
+    }
+  }
+  throw new Error('Telegram getUpdates retry loop ended unexpectedly.');
+}
+
 function maskSecretForActions(value) {
   if (process.env.GITHUB_ACTIONS === 'true') process.stdout.write(`::add-mask::${value}\n`);
 }
@@ -36,7 +52,10 @@ export async function requestOtpViaTelegram({ botToken, chatId, waitSeconds = 18
     throw new Error('OTP_WAIT_SECONDS must be between 30 and 300.');
   }
 
-  const pending = await telegramCall(botToken, 'getUpdates', { timeout: 0 });
+  const getUpdates = (body, timeoutMs) => retryTelegramGetUpdates(
+    () => telegramCall(botToken, 'getUpdates', body, timeoutMs),
+  );
+  const pending = await getUpdates({ timeout: 0 });
   let offset = pending.reduce((next, update) => Math.max(next, update.update_id + 1), 0);
   await telegramCall(botToken, 'sendMessage', {
     chat_id: chatId,
@@ -46,7 +65,7 @@ export async function requestOtpViaTelegram({ botToken, chatId, waitSeconds = 18
   const deadline = Date.now() + waitSeconds * 1000;
   while (Date.now() < deadline) {
     const remaining = Math.ceil((deadline - Date.now()) / 1000);
-    const updates = await telegramCall(botToken, 'getUpdates', {
+    const updates = await getUpdates({
       offset,
       timeout: Math.min(20, remaining),
       allowed_updates: ['message'],
