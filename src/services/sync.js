@@ -7,7 +7,7 @@ import { isValidClassInUrl } from '../utils/validators.js';
 export async function syncClassLinks({ page, records, config, logger, today = vietnamToday() }) {
   if (!Array.isArray(records)) throw new Error('Sheet class records must be an array.');
   await applyTodayAllocatedFilter(page, today);
-  logger.info('ERP advanced search applied for today; ERP allocation status filter was left at its default.', { date: today });
+  logger.info('ERP advanced search applied for today and allocation status “Đã phân bổ”.', { date: today });
 
   const summary = { matched: 0, notFound: 0, timeMismatch: 0, ambiguous: 0, failed: 0, written: 0, dryRun: 0 };
   for (const record of records) {
@@ -21,7 +21,7 @@ export async function syncClassLinks({ page, records, config, logger, today = vi
       });
       if (match.status !== 'MATCHED') {
         summary[match.status === 'NOT_FOUND' ? 'notFound' : match.status === 'TIME_MISMATCH' ? 'timeMismatch' : 'ambiguous'] += 1;
-        logger.warn('ERP class row was left unchanged because an exact code/time match was not found.', {
+        logger.warn('ERP class row was left unchanged because a unique class code/shift match was not found.', {
           rowNumber: record.rowNumber, classCode: record.classCode, status: match.status,
         });
         continue;

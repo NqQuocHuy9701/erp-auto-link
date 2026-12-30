@@ -21,6 +21,22 @@ test('matches both distinct shifts for the exact class code', () => {
   assert.deepEqual(result.matches.map(({ url }) => url), erpResults.map(({ url }) => url));
 });
 
+test('matches a shift when ERP and Sheet differ only in the end time', () => {
+  const result = matchClassResult({
+    classCode: 'MOET.2026.0509',
+    classTimeSlots: ['08:30 - 12:00', '13:30 - 17:30'],
+    erpResults: [
+      { classCode: 'MOET.2026.0509', classTime: '08:30 - 12:30', url: 'https://classin.example/moet-morning' },
+      { classCode: 'MOET.2026.0509', classTime: '13:30 - 17:30', url: 'https://classin.example/moet-afternoon' },
+    ],
+  });
+  assert.equal(result.status, 'MATCHED');
+  assert.deepEqual(result.matches.map(({ url }) => url), [
+    'https://classin.example/moet-morning',
+    'https://classin.example/moet-afternoon',
+  ]);
+});
+
 test('returns NOT_FOUND when the class code does not exist', () => {
   assert.equal(matchClassResult({ classCode: 'MISSING', classTimeSlots, erpResults }).status, 'NOT_FOUND');
 });
@@ -29,7 +45,7 @@ test('returns TIME_MISMATCH if one expected shift is absent', () => {
   assert.equal(matchClassResult({ classCode, classTimeSlots, erpResults: erpResults.slice(0, 1) }).status, 'TIME_MISMATCH');
 });
 
-test('returns AMBIGUOUS when a class has duplicate exact ERP rows', () => {
+test('returns AMBIGUOUS when a class has duplicate ERP rows in the same shift', () => {
   const duplicate = [...erpResults, { ...erpResults[0], url: 'https://classin.example/duplicate' }];
   assert.equal(matchClassResult({ classCode, classTimeSlots, erpResults: duplicate }).status, 'AMBIGUOUS');
 });

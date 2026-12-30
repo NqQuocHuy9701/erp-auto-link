@@ -15,6 +15,13 @@ export function normalizeTimeRange(value) {
   return `${String(startHour).padStart(2, '0')}:${String(startMinute).padStart(2, '0')}-${String(endHour).padStart(2, '0')}:${String(endMinute).padStart(2, '0')}`;
 }
 
+function classShift(timeRange) {
+  const normalized = normalizeTimeRange(timeRange);
+  if (!normalized) return null;
+  const [startHour, startMinute] = normalized.split('-')[0].split(':').map(Number);
+  return startHour * 60 + startMinute < 12 * 60 ? 'morning' : 'afternoon';
+}
+
 export function matchClassResult({ classCode, classTimeSlots, erpResults }) {
   const expectedCode = normalizedClassCode(classCode);
   const expectedTimes = Array.isArray(classTimeSlots) ? classTimeSlots : [];
@@ -22,15 +29,15 @@ export function matchClassResult({ classCode, classTimeSlots, erpResults }) {
   if (!codeResults.length) return { status: 'NOT_FOUND', matches: [] };
   if (!expectedCode || expectedTimes.length === 0) return { status: 'AMBIGUOUS', matches: [] };
 
-  const normalizedExpected = expectedTimes.map(normalizeTimeRange);
-  if (normalizedExpected.some((time) => time === null) || new Set(normalizedExpected).size !== normalizedExpected.length) {
+  const expectedShifts = expectedTimes.map(classShift);
+  if (expectedShifts.some((shift) => shift === null) || new Set(expectedShifts).size !== expectedShifts.length) {
     return { status: 'AMBIGUOUS', matches: [] };
   }
 
   const matches = [];
   for (let index = 0; index < expectedTimes.length; index += 1) {
-    const targetTime = normalizedExpected[index];
-    const candidates = codeResults.filter((result) => normalizeTimeRange(result.classTime) === targetTime);
+    const targetShift = expectedShifts[index];
+    const candidates = codeResults.filter((result) => classShift(result.classTime) === targetShift);
     if (candidates.length > 1) return { status: 'AMBIGUOUS', matches: [] };
     if (candidates.length === 0) return { status: 'TIME_MISMATCH', matches: [] };
     matches.push({ ...candidates[0], classTime: expectedTimes[index] });
