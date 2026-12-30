@@ -28,22 +28,15 @@ async function setTodayDateFilter(page, date) {
     const type = (await input.getAttribute('type')) ?? 'text';
     const placeholder = (await input.getAttribute('placeholder')) ?? '';
     const value = (await input.inputValue().catch(() => ''));
-    if (type === 'text' && !/class code|mã gv|tên gv/i.test(placeholder) && !value.includes(':')) candidates.push(input);
+    if (type === 'text' && !/class code|mã gv|tên gv/i.test(placeholder)) candidates.push({ input, value });
   }
-  if (candidates.length === 2) {
-    const [year, month, day] = date.split('-');
-    for (const input of candidates) {
-      await input.fill(`${day}/${month}/${year}`);
-      await input.press('Tab');
-    }
-    return;
-  }
-  if (candidates.length !== 1) {
-    throw new Error(`Could not uniquely identify the advanced-search date field (visible text inputs: ${candidates.length}).`);
+  const dateCandidates = candidates.filter(({ value }) => /\d{1,2}\/\d{1,2}\/\d{4}/u.test(value));
+  if (dateCandidates.length !== 1) {
+    throw new Error(`Could not uniquely identify the advanced-search date field (date-valued inputs: ${dateCandidates.length}; other text inputs: ${candidates.length}).`);
   }
   const [year, month, day] = date.split('-');
-  await candidates[0].fill(`${day}/${month}/${year} ~ ${day}/${month}/${year}`);
-  await candidates[0].press('Tab');
+  await dateCandidates[0].input.fill(`${day}/${month}/${year} ~ ${day}/${month}/${year}`);
+  await dateCandidates[0].input.press('Tab');
 }
 
 export function vietnamToday(now = new Date()) {
