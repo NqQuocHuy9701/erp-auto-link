@@ -75,7 +75,17 @@ export async function submitCognitoOtp(page, code) {
   );
   await codeInput.fill(String(code));
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL((url) => !url.hostname.includes('amazoncognito.com'), { timeout: 25_000 });
+  const redirected = page.waitForURL(
+    (url) => !url.hostname.includes('amazoncognito.com'),
+    { timeout: 45_000, waitUntil: 'domcontentloaded' },
+  ).then(() => 'redirected').catch(() => null);
+  const rejected = page.getByText(/invalid code|incorrect code|code expired|expired code|try again/i)
+    .first().waitFor({ state: 'visible', timeout: 45_000 }).then(() => 'rejected').catch(() => null);
+  const outcome = await Promise.race([redirected, rejected]);
+  if (outcome === 'rejected') throw new Error('Cognito rejected or expired the authenticator code.');
+  if (outcome !== 'redirected') {
+    throw new Error('Cognito did not redirect after OTP submission. Check the masked failure screenshot to see whether MFA remains open.');
+  }
   return { authenticated: true };
 }
 
