@@ -3,19 +3,13 @@ import { normalizeTimeRange } from '../services/matching.js';
 const ADVANCED_TITLE = 'Tìm kiếm nâng cao';
 
 async function clickAdvancedToggle(page) {
-  const explicitToggle = page.locator(
-    '[aria-haspopup="true"]:visible, .dropdown-toggle:visible, [data-toggle="dropdown"]:visible, [data-bs-toggle="dropdown"]:visible',
-  ).filter({ hasText: /tìm kiếm/i }).last();
-  if (await explicitToggle.count()) {
-    await explicitToggle.click();
-    return;
-  }
-
   const searchButton = page.getByRole('button', { name: /^tìm kiếm$/i }).first();
   await searchButton.waitFor({ state: 'visible' });
-  const siblings = searchButton.locator('xpath=..').locator('button:visible, [role="button"]:visible');
-  if (await siblings.count() > 1) await siblings.last().click();
-  else await searchButton.click();
+  const bounds = await searchButton.boundingBox();
+  if (!bounds) throw new Error('Could not locate the visible ERP search dropdown arrow.');
+  // The ERP renders the label and dropdown caret in one split button. Clicking
+  // near the right edge opens advanced search; the center submits basic search.
+  await page.mouse.click(bounds.x + bounds.width - 8, bounds.y + bounds.height / 2);
 }
 
 async function setTodayDateFilter(page, date) {
