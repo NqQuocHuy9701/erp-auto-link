@@ -11,6 +11,10 @@ test('extracts a ClassIn URL from text copied with surrounding UI text or escape
     extractClassInUrl('{"url":"https:\\/\\/share.classin.com\\/s\\/a\\/?cid=12345"}'),
     'https://share.classin.com/s/a/?cid=12345',
   );
+  assert.equal(
+    extractClassInUrl('classin://www.eeo.cn/enterclass?telephone=0065-20000531216&authTicket=example&classId=1201115589'),
+    'classin://www.eeo.cn/enterclass?telephone=0065-20000531216&authTicket=example&classId=1201115589',
+  );
 });
 
 test('clicks the row copy control and waits for the new link, not stale clipboard text', async () => {

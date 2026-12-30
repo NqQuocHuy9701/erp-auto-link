@@ -3,7 +3,7 @@ import { isValidClassInUrl } from '../utils/validators.js';
 export function extractClassInUrl(value) {
   const text = String(value ?? '').trim().replace(/\\\//gu, '/').replace(/&amp;/giu, '&');
   if (!text) return '';
-  const candidates = [text, ...(text.match(/https?:\/\/[^\s<>"'`]+/giu) ?? [])];
+  const candidates = [text, ...(text.match(/(?:https?:\/\/|classin:\/\/)[^\s<>"'`]+/giu) ?? [])];
   if (/^(?:www\.)?share\.classin\.com\//iu.test(text)) candidates.push(`https://${text}`);
   for (const candidate of candidates) {
     const normalized = candidate.replace(/[),.;\]}]+$/gu, '');
@@ -59,5 +59,5 @@ export async function copyClassUrl(page, resultRow) {
     className: typeof element.className === 'string' ? element.className : '',
     role: element.getAttribute('role') ?? '',
   })).catch(() => ({ tag: 'unknown', className: '', role: '' }));
-  throw new Error(`ERP copy control was clicked, but no valid HTTPS ClassIn link appeared in the clipboard within 3 seconds (clipboardLength=${lastClipboardLength}, control=${JSON.stringify(controlDetails)}).`);
+  throw new Error(`ERP copy control was clicked, but no valid ClassIn link appeared in the clipboard within 3 seconds (clipboardLength=${lastClipboardLength}, control=${JSON.stringify(controlDetails)}).`);
 }
