@@ -47,6 +47,25 @@ export function vietnamToday(now = new Date()) {
   return `${part.year}-${part.month}-${part.day}`;
 }
 
+async function ensureAllocatedStatusFilter(page) {
+  const selects = await page.locator('.v-select:visible').all();
+  // In the advanced filter panel the controls are ordered: class time,
+  // allocation status, then subject.
+  const statusSelect = selects[1];
+  if (!statusSelect) throw new Error('ERP advanced search did not show the allocation status filter.');
+
+  const selectedText = async () => `${await statusSelect.innerText().catch(() => '')} ${await statusSelect.locator('input:visible').first().inputValue().catch(() => '')}`;
+  if (/đã\s+phân\s+bổ/iu.test(await selectedText())) return;
+
+  await statusSelect.click();
+  const allocatedOption = page.getByText(/^đã\s+phân\s+bổ$/i).filter({ visible: true }).last();
+  await allocatedOption.waitFor({ state: 'visible', timeout: 5_000 });
+  await allocatedOption.click();
+  if (!/đã\s+phân\s+bổ/iu.test(await selectedText())) {
+    throw new Error('ERP allocation status filter did not change to “Đã phân bổ”.');
+  }
+}
+
 export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
   const advancedSearch = page.getByRole('button', { name: /tìm kiếm nâng cao/i }).filter({ visible: true }).first();
   if (!(await advancedSearch.isVisible().catch(() => false))) {
@@ -55,12 +74,13 @@ export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
   }
 
   await ensureTodayDateFilter(page, date);
+  await ensureAllocatedStatusFilter(page);
   const visibleSelects = await page.locator('.v-select:visible').all();
   const selectState = await Promise.all(visibleSelects.map(async (select) => ({
     text: (await select.innerText().catch(() => '')).trim(),
     inputValue: await select.locator('input:visible').first().inputValue().catch(() => ''),
   })));
-  console.log(`ERP_ADVANCED_FILTERS ${JSON.stringify({ date, selectCount: visibleSelects.length, selectState })}`);
+  console.log(`ERP_ADVANCED_FILTERS ${JSON.stringify({ date, allocationStatus: 'Đã phân bổ', selectCount: visibleSelects.length, selectState })}`);
   await advancedSearch.click();
   await page.waitForTimeout(1_000);
   return date;
@@ -93,7 +113,6 @@ export async function searchClasses(page, classCode) {
   await input.fill(classCode);
   const inputContainsExpectedCode = (await input.inputValue()).trim() === classCode.trim();
   await page.getByRole('button', { name: /^tìm kiếm$/i }).click();
-  await input.press('Enter');
   // The old empty-state message can remain visible while the ERP refreshes rows.
   await page.waitForTimeout(3_000);
   const expectedCode = classCode.trim();
