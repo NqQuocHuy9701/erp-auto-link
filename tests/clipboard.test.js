@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyClassUrl } from '../src/erp/clipboard.js';
+import { copyClassUrl, extractClassInUrl } from '../src/erp/clipboard.js';
+
+test('extracts a ClassIn URL from text copied with surrounding UI text or escaped JSON', () => {
+  assert.equal(
+    extractClassInUrl('Đã sao chép link: https://share.classin.com/s/a/?cid=12345'),
+    'https://share.classin.com/s/a/?cid=12345',
+  );
+  assert.equal(
+    extractClassInUrl('{"url":"https:\\/\\/share.classin.com\\/s\\/a\\/?cid=12345"}'),
+    'https://share.classin.com/s/a/?cid=12345',
+  );
+});
 
 test('clicks the row copy control and waits for the new link, not stale clipboard text', async () => {
   let clipboard = 'https://share.classin.com/stale';

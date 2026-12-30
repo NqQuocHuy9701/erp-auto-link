@@ -1,5 +1,17 @@
 import { isValidClassInUrl } from '../utils/validators.js';
 
+export function extractClassInUrl(value) {
+  const text = String(value ?? '').trim().replace(/\\\//gu, '/').replace(/&amp;/giu, '&');
+  if (!text) return '';
+  const candidates = [text, ...(text.match(/https?:\/\/[^\s<>"'`]+/giu) ?? [])];
+  if (/^(?:www\.)?share\.classin\.com\//iu.test(text)) candidates.push(`https://${text}`);
+  for (const candidate of candidates) {
+    const normalized = candidate.replace(/[),.;\]}]+$/gu, '');
+    if (isValidClassInUrl(normalized)) return normalized;
+  }
+  return '';
+}
+
 export async function copyClassUrl(page, resultRow) {
   const cells = await resultRow.getByRole('cell').all();
   if (!cells.length) throw new Error('ERP result row no longer has visible table cells.');
@@ -33,7 +45,8 @@ export async function copyClassUrl(page, resultRow) {
       value = String(await page.evaluate(() => navigator.clipboard.readText())).trim();
       clipboardReadable = true;
       lastClipboardLength = value.length;
-      if (isValidClassInUrl(value)) return value;
+      const extractedUrl = extractClassInUrl(value);
+      if (extractedUrl) return extractedUrl;
     } catch {
       clipboardReadable = false;
     }
