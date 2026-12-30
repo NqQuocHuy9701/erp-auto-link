@@ -1,0 +1,36 @@
+name: Google Sheets dry run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-auto-link-sheets-dry-run
+  cancel-in-progress: false
+
+jobs:
+  read-sheet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check JavaScript syntax
+        run: npm run check
+
+      - name: Read Google Sheet without changing it
+        run: npm run sheets:dry-run
+        env:
+          GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
+          SPREADSHEET_ID: 1TNBPfE3a2Hpsfz2ntC0DkTnNZs_7F9ulZmaHLFyyUzU
+          SHEET_GID: 558501799
+          DRY_RUN: 'true'
+          LOG_LEVEL: info

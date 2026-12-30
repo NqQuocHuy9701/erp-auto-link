@@ -22,7 +22,7 @@ npm run check
 npm start
 ```
 
-The startup command reports configuration and exits without connecting to external services. The Sheets functions are available from `src/sheets/reader.js` and `src/sheets/writer.js`. The writer defaults to dry-run and only writes a single F cell when called with `dryRun: false`. The implementation uses Node.js built-in crypto and fetch, so it adds no external package dependency.
+`npm start` reports configuration and exits without connecting to external services. `npm run sheets:dry-run` reads columns C and D and logs the rows without changing the spreadsheet. A manual GitHub Actions workflow runs this command with the `GOOGLE_SERVICE_ACCOUNT` repository secret. The Sheets functions are available from `src/sheets/reader.js` and `src/sheets/writer.js`. The writer defaults to dry-run and only writes a single F cell when called with `dryRun: false`. The implementation uses Node.js built-in crypto and fetch, so it adds no external package dependency.
 
 ## Configuration reserved for later phases
 
