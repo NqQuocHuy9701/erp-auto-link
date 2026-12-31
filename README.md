@@ -1,6 +1,6 @@
 # ERP Auto Link Agent
 
-Node.js project for the ERP Auto Link Agent. It reads class codes and time slots from columns C and D, signs in to the ERP, and writes exact ClassIn links to column F. Daily scheduled sync is configured for 08:00 Vietnam time.
+Node.js project for the ERP Auto Link Agent. It reads class codes and time slots from columns C and D, signs in to the ERP, and writes ClassIn links to column F. Daily scheduled sync is configured for 08:30 and 13:30 Vietnam time.
 
 ## Requirements
 
@@ -28,7 +28,7 @@ Run `npm test` for the independent matching, date, and URL validation checks. Ex
 
 `npm run erp:check` signs in and opens the allocation screen without editing the Sheet. `npm run erp:sync` reads the Sheet, signs in to AWS Cognito with `COGNITO_USERNAME` and `COGNITO_PASSWORD`, waits up to `OTP_WAIT_SECONDS` (default 180, maximum 300) for a 6-digit `/otp 123456` reply from the authorized private Telegram chat when MFA appears, then signs in to the ERP with `ERP_USERNAME` and `ERP_PASSWORD`. It opens advanced search, sets only today's date in the `Asia/Ho_Chi_Minh` timezone, leaves the ERP's default allocation status unchanged, and searches each Sheet class code. It copies the unique link for each matching time slot and updates only that class's F cell. Failed or ambiguous matches leave F unchanged.
 
-The `ERP daily ClassIn link sync` workflow runs daily at 08:00 Vietnam time. Scheduled runs write verified links (`DRY_RUN=false`). A manual run defaults to dry-run; select `false` only when you want that manual run to write. If Cognito requests MFA, the workflow waits for `/otp 123456` from the configured private Telegram chat.
+The `ERP daily ClassIn link sync` workflow runs daily at 08:30 and 13:30 in `Asia/Ho_Chi_Minh`. Scheduled runs write verified links (`DRY_RUN=false`). A manual run defaults to dry-run; select `false` only when you want that manual run to write. If Cognito requests MFA, the workflow waits for `/otp 123456` from the configured private Telegram chat.
 
 ## Configuration reserved for later phases
 
