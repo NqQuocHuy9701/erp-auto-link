@@ -4,6 +4,7 @@ import {
   buildDispatchPayload,
   createWorkerHandler,
   handleTelegramUpdate,
+  parseRerunCallbackData,
   parseTriggerCommand,
 } from '../workers/telegram-trigger/worker.js';
 
@@ -75,4 +76,39 @@ test('createWorkerHandler enforces TELEGRAM_WEBHOOK_SECRET when configured', asy
   });
   const res = await handler(req, { TELEGRAM_WEBHOOK_SECRET: 'expected' });
   assert.equal(res.status, 401);
+});
+
+test('handleTelegramUpdate triggers rerun directly on authorized callback_query', async () => {
+  assert.deepEqual(parseRerunCallbackData('rerun:LIVE:MOET.2026.0509'), {
+    command: 'run',
+    dryRun: false,
+    retryClasses: ['MOET.2026.0509'],
+  });
+
+  const calls = [];
+  const fakeFetch = async (url, options) => {
+    calls.push({ url, body: options?.body ? JSON.parse(options.body) : null });
+    return new Response(null, { status: 204 });
+  };
+
+  const result = await handleTelegramUpdate({
+    callback_query: {
+      id: 'cb-1',
+      data: 'rerun:LIVE:MOET.2026.0509',
+      from: { id: 99 },
+      message: { chat: { id: 99, type: 'private' } },
+    },
+  }, {
+    TELEGRAM_CHAT_ID: '99',
+    TELEGRAM_BOT_TOKEN: 'bot-token',
+    GITHUB_TOKEN: 'gh-token',
+    GITHUB_REPOSITORY: 'NqQuocHuy9701/erp-auto-link',
+    GITHUB_REF: 'main',
+  }, fakeFetch);
+
+  assert.equal(result.handled, true);
+  assert.equal(result.command, 'callback_rerun');
+  assert.match(calls[0].url, /\/dispatches$/);
+  assert.match(calls[1].url, /answerCallbackQuery$/);
+  assert.match(calls[2].url, /sendMessage$/);
 });

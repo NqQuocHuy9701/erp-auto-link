@@ -91,11 +91,61 @@ async function fetchLatestRuns(fetchImpl, { githubToken, githubRepo }) {
   return data.workflow_runs ?? [];
 }
 
+async function answerCallbackQuery(fetchImpl, botToken, callbackQueryId, text) {
+  await fetchImpl(`https://api.telegram.org/bot${botToken}/answerCallbackQuery`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ callback_query_id: callbackQueryId, text }),
+  }).catch(() => {});
+}
+
+export function parseRerunCallbackData(data) {
+  const value = String(data ?? '').trim();
+  const match = value.match(/^rerun:(LIVE|DRY)(?::(.+))?$/iu);
+  if (!match) return null;
+  const dryRun = match[1].toUpperCase() === 'DRY';
+  const retryClasses = match[2]
+    ? match[2].split(/[\s,;]+/u).map((c) => c.trim()).filter(Boolean)
+    : [];
+  return { command: 'run', dryRun, retryClasses };
+}
+
 export async function handleTelegramUpdate(update, env, fetchImpl = fetch) {
+  const botToken = env.TELEGRAM_BOT_TOKEN;
+  const githubToken = env.GITHUB_TOKEN;
+  const githubRepo = env.GITHUB_REPOSITORY;
+  const githubRef = env.GITHUB_REF || 'main';
+  const chatId = String(env.TELEGRAM_CHAT_ID ?? '').trim();
+  const actionsUrl = `https://github.com/${githubRepo}/actions/workflows/${WORKFLOW_FILE}`;
+
+  if (update?.callback_query) {
+    const cq = update.callback_query;
+    if (!chatId
+      || String(cq.from?.id) !== chatId
+      || String(cq.message?.chat?.id) !== chatId) {
+      return { ignored: true, reason: 'unauthorized_callback' };
+    }
+    const parsedCallback = parseRerunCallbackData(cq.data);
+    if (!parsedCallback) return { ignored: true, reason: 'unknown_callback' };
+
+    const payload = buildDispatchPayload(parsedCallback, githubRef);
+    await triggerGithubWorkflow(fetchImpl, { githubToken, githubRepo, payload });
+    await answerCallbackQuery(fetchImpl, botToken, cq.id, 'Đã kích hoạt chạy lại workflow!');
+    const modeLabel = parsedCallback.dryRun ? 'DRY_RUN' : 'LIVE';
+    const scopeLabel = parsedCallback.retryClasses.length ? ` | Lớp: ${parsedCallback.retryClasses.join(', ')}` : '';
+    await sendTelegramReply(
+      fetchImpl,
+      botToken,
+      chatId,
+      `Đã kích hoạt chạy lại workflow (${modeLabel}${scopeLabel}).`,
+      { inline_keyboard: [[{ text: 'Xem tiến trình trên GitHub', url: actionsUrl }]] },
+    );
+    return { handled: true, command: 'callback_rerun', payload };
+  }
+
   const message = update?.message;
   if (!message) return { ignored: true, reason: 'no_message' };
 
-  const chatId = String(env.TELEGRAM_CHAT_ID ?? '').trim();
   if (!chatId
     || String(message.chat?.id) !== chatId
     || String(message.from?.id) !== chatId
@@ -105,12 +155,6 @@ export async function handleTelegramUpdate(update, env, fetchImpl = fetch) {
 
   const parsed = parseTriggerCommand(message.text);
   if (!parsed) return { ignored: true, reason: 'unknown_command' };
-
-  const botToken = env.TELEGRAM_BOT_TOKEN;
-  const githubToken = env.GITHUB_TOKEN;
-  const githubRepo = env.GITHUB_REPOSITORY;
-  const githubRef = env.GITHUB_REF || 'main';
-  const actionsUrl = `https://github.com/${githubRepo}/actions/workflows/${WORKFLOW_FILE}`;
 
   if (parsed.command === 'help') {
     await sendTelegramReply(fetchImpl, botToken, chatId, [
@@ -142,12 +186,19 @@ export async function handleTelegramUpdate(update, env, fetchImpl = fetch) {
     ? 'CLEAR_STATUS_ONLY'
     : parsed.dryRun ? 'DRY_RUN' : 'LIVE';
   const scopeLabel = parsed.retryClasses?.length ? ` | Lớp: ${parsed.retryClasses.join(', ')}` : '';
+  const rerunData = parsed.command === 'run'
+    ? `rerun:${parsed.dryRun ? 'DRY' : 'LIVE'}${parsed.retryClasses?.length ? `:${parsed.retryClasses.join(',')}` : ''}`
+    : '';
+  const buttons = [{ text: 'Xem tiến trình trên GitHub', url: actionsUrl }];
+  if (rerunData && rerunData.length <= 64) {
+    buttons.unshift({ text: 'Chạy lại ngay', callback_data: rerunData });
+  }
   await sendTelegramReply(
     fetchImpl,
     botToken,
     chatId,
     `Đã kích hoạt workflow (${modeLabel}${scopeLabel}).`,
-    { inline_keyboard: [[{ text: 'Xem tiến trình trên GitHub', url: actionsUrl }]] },
+    { inline_keyboard: [buttons] },
   );
   return { handled: true, command: parsed.command, payload };
 }
