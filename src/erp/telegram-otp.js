@@ -7,7 +7,7 @@ function parseTelegramOtpReply(text) {
 
 export { parseTelegramOtpReply };
 
-async function telegramCall(botToken, method, body, timeoutMs = 25_000) {
+export async function telegramCall(botToken, method, body, timeoutMs = 25_000) {
   let response;
   try {
     response = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
@@ -26,17 +26,19 @@ async function telegramCall(botToken, method, body, timeoutMs = 25_000) {
   return result.result;
 }
 
-export async function retryTelegramGetUpdates(request, { maxAttempts = 6, baseDelayMs = 2_000 } = {}) {
+export async function retryTelegramGetUpdates(request, { maxAttempts = 6, baseDelayMs = 2_000, deadline = Infinity } = {}) {
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
       return await request();
     } catch (error) {
       const isConflict = /getUpdates request failed \(HTTP 409\)/u.test(String(error?.message ?? error));
       if (!isConflict) throw error;
-      if (attempt === maxAttempts) {
+      const remainingMs = deadline - Date.now();
+      if (attempt === maxAttempts || remainingMs <= 0) {
         throw new Error('Telegram has another active getUpdates poller (HTTP 409). Stop the other poller and run again.');
       }
-      await new Promise((resolve) => setTimeout(resolve, baseDelayMs * attempt));
+      const delayMs = Math.min(baseDelayMs * attempt, remainingMs);
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
   throw new Error('Telegram getUpdates retry loop ended unexpectedly.');
@@ -63,9 +65,13 @@ export async function requestOtpViaTelegram({ botToken, chatId, waitSeconds = 18
   });
 
   const deadline = Date.now() + waitSeconds * 1000;
+  const getUpdatesWithDeadline = (body, timeoutMs) => retryTelegramGetUpdates(
+    () => telegramCall(botToken, 'getUpdates', body, timeoutMs),
+    { deadline },
+  );
   while (Date.now() < deadline) {
     const remaining = Math.ceil((deadline - Date.now()) / 1000);
-    const updates = await getUpdates({
+    const updates = await getUpdatesWithDeadline({
       offset,
       timeout: Math.min(20, remaining),
       allowed_updates: ['message'],

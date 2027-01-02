@@ -47,11 +47,23 @@ export function vietnamToday(now = new Date()) {
   return `${part.year}-${part.month}-${part.day}`;
 }
 
-async function ensureAllocatedStatusFilter(page) {
+async function findAllocationStatusSelect(page) {
+  const labeledContainer = page.locator('label, .form-group, .el-form-item, div')
+    .filter({ hasText: /trạng thái phân bổ|phân bổ/i })
+    .filter({ has: page.locator('.v-select:visible') })
+    .filter({ visible: true })
+    .last();
+  const labeledSelect = labeledContainer.locator('.v-select:visible').first();
+  if ((await labeledSelect.count().catch(() => 0)) === 1) return labeledSelect;
+
   const selects = await page.locator('.v-select:visible').all();
-  // In the advanced filter panel the controls are ordered: class time,
-  // allocation status, then subject.
-  const statusSelect = selects[1];
+  // Fallback: in the advanced filter panel the controls are ordered:
+  // class time, allocation status, then subject.
+  return selects[1] ?? null;
+}
+
+async function ensureAllocatedStatusFilter(page) {
+  const statusSelect = await findAllocationStatusSelect(page);
   if (!statusSelect) throw new Error('ERP advanced search did not show the allocation status filter.');
 
   const selectedText = async () => `${await statusSelect.innerText().catch(() => '')} ${await statusSelect.locator('input:visible').first().inputValue().catch(() => '')}`;
@@ -61,9 +73,13 @@ async function ensureAllocatedStatusFilter(page) {
   const allocatedOption = page.getByText(/^đã\s+phân\s+bổ$/i).filter({ visible: true }).last();
   await allocatedOption.waitFor({ state: 'visible', timeout: 5_000 });
   await allocatedOption.click();
-  if (!/đã\s+phân\s+bổ/iu.test(await selectedText())) {
-    throw new Error('ERP allocation status filter did not change to “Đã phân bổ”.');
+
+  const deadline = Date.now() + 3_000;
+  while (Date.now() < deadline) {
+    if (/đã\s+phân\s+bổ/iu.test(await selectedText())) return;
+    await page.waitForTimeout(150);
   }
+  throw new Error('ERP allocation status filter did not change to “Đã phân bổ”.');
 }
 
 export async function applyTodayAllocatedFilter(page, date = vietnamToday()) {
@@ -106,37 +122,70 @@ async function visibleTableResults(page, expectedClassCode) {
   return results;
 }
 
-export async function searchClasses(page, classCode) {
+export function resetSearchDiagnosticFlag() {
+  emittedEmptySearchDiagnostic = false;
+}
+
+export async function searchClasses(page, classCode, options = {}) {
   if (!String(classCode ?? '').trim()) throw new Error('A class code is required for ERP search.');
+  const {
+    minWaitMs = 1_500,
+    timeoutMs = 18_000,
+    pollIntervalMs = 250,
+    emptyConfirmMs = 1_500,
+    requiredEmptyChecks = 4,
+  } = options;
+
   const input = page.getByPlaceholder(/tìm kiếm theo class code/i);
   await input.waitFor({ state: 'visible' });
   await input.fill(classCode);
   const inputContainsExpectedCode = (await input.inputValue()).trim() === classCode.trim();
-  await page.getByRole('button', { name: /^tìm kiếm$/i }).click();
-  // The old empty-state message can remain visible while the ERP refreshes rows.
-  await page.waitForTimeout(3_000);
+  await page.getByRole('button', { name: /^tìm kiếm$/i }).first().click();
+  // Give the ERP a brief moment to start refreshing before checking the table.
+  await page.waitForTimeout(minWaitMs);
+
   const expectedCode = classCode.trim();
-  const emptyState = page.getByText(/không tìm thấy kết quả|không có dữ liệu/i).first();
-  const deadline = Date.now() + 15_000;
+  const emptyState = page.getByText(/không tìm thấy kết quả|không có dữ liệu/i).filter({ visible: true }).first();
+  const loadingIndicator = page.locator('.el-loading-mask:visible, .v-loading:visible, [aria-busy="true"]:visible, .spinner:visible').first();
+  const deadline = Date.now() + timeoutMs;
+  let emptySince = null;
+  let emptyStableChecks = 0;
+
   while (Date.now() < deadline) {
     const results = await visibleTableResults(page, expectedCode);
     if (results.length) return results;
-    if (await emptyState.isVisible().catch(() => false)) {
-      if (process.env.GITHUB_ACTIONS === 'true' && !emittedEmptySearchDiagnostic) {
-        emittedEmptySearchDiagnostic = true;
-        const rows = await page.getByRole('row').all();
-        const visibleRows = [];
-        for (const row of rows) {
-          if (!(await row.isVisible().catch(() => false))) continue;
-          const cells = await row.getByRole('cell').all();
-          const values = await Promise.all(cells.map((cell) => cell.innerText().catch(() => '')));
-          visibleRows.push({ cellCount: cells.length, hasExactCode: values.some((value) => value.trim() === expectedCode), hasTime: values.some((value) => Boolean(timeFromCell(value))) });
-        }
-        console.log(`ERP_SEARCH_EMPTY_DIAGNOSTIC ${JSON.stringify({ inputContainsExpectedCode, visibleRowCount: visibleRows.length, visibleRows, emptyStateVisible: true })}`);
-      }
-      return [];
+
+    const isLoading = await loadingIndicator.isVisible().catch(() => false);
+    if (isLoading) {
+      emptySince = null;
+      emptyStableChecks = 0;
+      await page.waitForTimeout(pollIntervalMs);
+      continue;
     }
-    await page.waitForTimeout(250);
+
+    if (await emptyState.isVisible().catch(() => false)) {
+      if (emptySince === null) emptySince = Date.now();
+      emptyStableChecks += 1;
+      if (emptyStableChecks >= requiredEmptyChecks && Date.now() - emptySince >= emptyConfirmMs) {
+        if (process.env.GITHUB_ACTIONS === 'true' && !emittedEmptySearchDiagnostic) {
+          emittedEmptySearchDiagnostic = true;
+          const rows = await page.getByRole('row').all();
+          const visibleRows = [];
+          for (const row of rows) {
+            if (!(await row.isVisible().catch(() => false))) continue;
+            const cells = await row.getByRole('cell').all();
+            const values = await Promise.all(cells.map((cell) => cell.innerText().catch(() => '')));
+            visibleRows.push({ cellCount: cells.length, hasExactCode: values.some((value) => value.trim() === expectedCode), hasTime: values.some((value) => Boolean(timeFromCell(value))) });
+          }
+          console.log(`ERP_SEARCH_EMPTY_DIAGNOSTIC ${JSON.stringify({ inputContainsExpectedCode, visibleRowCount: visibleRows.length, visibleRows, emptyStateVisible: true })}`);
+        }
+        return [];
+      }
+    } else {
+      emptySince = null;
+      emptyStableChecks = 0;
+    }
+    await page.waitForTimeout(pollIntervalMs);
   }
   throw new Error('ERP class search did not show a result or an empty state before timeout.');
 }

@@ -24,6 +24,16 @@ on:
           - 'false'
           - 'true'
         default: 'false'
+      retry_classes:
+        description: 'Optional comma-separated class codes to re-run only those classes'
+        required: false
+        type: string
+        default: ''
+      retry_wait_seconds:
+        description: 'Seconds to wait for Telegram /retry when any class fails (0 disables wait)'
+        required: false
+        type: string
+        default: '120'
 
 permissions:
   contents: read
@@ -87,6 +97,11 @@ jobs:
           SPREADSHEET_ID: 1TNBPfE3a2Hpsfz2ntC0DkTnNZs_7F9ulZmaHLFyyUzU
           SHEET_GID: 558501799
           OTP_WAIT_SECONDS: '180'
+          RETRY_WAIT_SECONDS: ${{ inputs.retry_wait_seconds || '120' }}
+          RETRY_CLASSES: ${{ inputs.retry_classes || '' }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_SERVER_URL: ${{ github.server_url }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
           DRY_RUN: ${{ github.event_name == 'schedule' && 'false' || inputs.dry_run || 'true' }}
           LOG_LEVEL: info
 

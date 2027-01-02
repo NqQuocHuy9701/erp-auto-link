@@ -9,6 +9,23 @@ function positiveInteger(value, name) {
   return parsed;
 }
 
+function nonNegativeInteger(value, name) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative integer.`);
+  }
+  return parsed;
+}
+
+export function parseClassCodeList(value) {
+  return [...new Set(
+    String(value ?? '')
+      .split(/[\s,;]+/u)
+      .map((code) => code.trim())
+      .filter(Boolean),
+  )];
+}
+
 export function loadConfig(env = process.env) {
   const dryRunValue = (env.DRY_RUN ?? 'true').trim().toLowerCase();
   if (!['true', 'false'].includes(dryRunValue)) {
@@ -24,6 +41,11 @@ export function loadConfig(env = process.env) {
     telegramBotToken: env.TELEGRAM_BOT_TOKEN?.trim() || '',
     telegramChatId: env.TELEGRAM_CHAT_ID?.trim() || '',
     otpWaitSeconds: positiveInteger(env.OTP_WAIT_SECONDS ?? '180', 'OTP_WAIT_SECONDS'),
+    retryWaitSeconds: nonNegativeInteger(env.RETRY_WAIT_SECONDS ?? '120', 'RETRY_WAIT_SECONDS'),
+    retryClasses: parseClassCodeList(env.RETRY_CLASSES),
+    githubRepository: env.GITHUB_REPOSITORY?.trim() || '',
+    githubServerUrl: env.GITHUB_SERVER_URL?.trim() || 'https://github.com',
+    githubRunId: env.GITHUB_RUN_ID?.trim() || '',
     googleServiceAccount: env.GOOGLE_SERVICE_ACCOUNT || '',
     spreadsheetId: env.SPREADSHEET_ID?.trim() || DEFAULT_SPREADSHEET_ID,
     sheetGid: positiveInteger(env.SHEET_GID ?? DEFAULT_SHEET_GID, 'SHEET_GID'),

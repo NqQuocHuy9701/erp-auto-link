@@ -22,7 +22,7 @@ async function fieldByLabelOrType(labelLocator, typeLocator, fieldName) {
     typeLocator.first().waitFor({ state: 'visible', timeout: 15_000 }),
   ]).catch(() => {});
   const labeledCount = await labelLocator.count();
-  if (labeledCount === 1) return labelLocator;
+  if (labeledCount === 1 && await labelLocator.first().isVisible().catch(() => false)) return labelLocator;
   const typedCount = await typeLocator.count();
   if (typedCount === 1) return typeLocator;
   throw new Error(`Could not uniquely identify the ERP ${fieldName} field after waiting for the sign-in form (label matches: ${labeledCount}, visible input matches: ${typedCount}).`);
@@ -52,7 +52,7 @@ export async function loginToCognito(page, { username, password }) {
   });
   await usernameInput.fill(username);
   await passwordInput.fill(password);
-  await page.getByRole('button', { name: /sign in/i }).click();
+  await page.getByRole('button', { name: /sign in/i }).first().click();
 
   const captchaShown = page.getByText(captchaText).first().waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'captcha').catch(() => null);
   const otpShown = page.getByText(otpText).first().waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'otp').catch(() => null);
@@ -74,7 +74,7 @@ export async function submitCognitoOtp(page, code) {
     'Cognito authenticator code',
   );
   await codeInput.fill(String(code));
-  await page.getByRole('button', { name: /sign in/i }).click();
+  await page.getByRole('button', { name: /sign in/i }).first().click();
   const redirected = page.waitForURL(
     (url) => !url.hostname.includes('amazoncognito.com'),
     { timeout: 45_000, waitUntil: 'domcontentloaded' },
