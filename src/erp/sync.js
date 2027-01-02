@@ -8,6 +8,7 @@ import { formatSummaryForLog, runSyncPass, summarizeOutcomes } from '../services
 import {
   buildWorkflowReplyMarkup,
   buildWorkflowUrls,
+  formatTelegramCompletionMessage,
   formatTelegramFailureMessage,
   notifyAndWaitForTelegramRetry,
   sendTelegramAlert,
@@ -157,6 +158,18 @@ try {
       }
     } catch (telegramError) {
       logger.warn('Telegram failure fallback encountered an error.', { error: telegramError.message });
+    }
+  } else if (config.telegramBotToken && config.telegramChatId) {
+    try {
+      const { workflowUrl, runUrl } = buildWorkflowUrls(config);
+      await sendTelegramAlert({
+        botToken: config.telegramBotToken,
+        chatId: config.telegramChatId,
+        text: formatTelegramCompletionMessage({ summary: finalSummary, dryRun: config.dryRun }),
+        replyMarkup: buildWorkflowReplyMarkup({ workflowUrl, runUrl }),
+      });
+    } catch (telegramError) {
+      logger.warn('Could not send completion summary to Telegram.', { error: telegramError.message });
     }
   }
 

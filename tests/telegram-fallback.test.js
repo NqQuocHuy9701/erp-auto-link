@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildWorkflowReplyMarkup,
   buildWorkflowUrls,
+  formatTelegramCompletionMessage,
   formatTelegramFailureMessage,
   notifyAndWaitForTelegramRetry,
   parseTelegramFallbackReply,
@@ -111,4 +112,24 @@ test('notifyAndWaitForTelegramRetry returns disabled immediately when waitSecond
   });
   assert.deepEqual(decision, { action: 'skip', reason: 'disabled' });
   assert.equal(sent.length, 1);
+});
+
+test('formatTelegramCompletionMessage includes summary counts and notFound class codes', () => {
+  const text = formatTelegramCompletionMessage({
+    summary: {
+      matched: 11,
+      written: 11,
+      dryRun: 0,
+      failed: 0,
+      notFound: 1,
+      timeMismatch: 0,
+      ambiguous: 0,
+      noAvailableLinks: 0,
+      notFoundItems: [{ rowNumber: 24, classCode: 'TVTTH.2026.0041' }],
+    },
+    dryRun: false,
+  });
+  assert.match(text, /hoàn tất \(LIVE\)/i);
+  assert.match(text, /ghi 11/);
+  assert.match(text, /Dòng 24 \| TVTTH\.2026\.0041/);
 });

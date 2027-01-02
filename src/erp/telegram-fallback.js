@@ -101,6 +101,26 @@ export function formatTelegramFailureMessage({
   return text.length <= MAX_TELEGRAM_TEXT_LENGTH ? text : `${text.slice(0, MAX_TELEGRAM_TEXT_LENGTH - 3)}...`;
 }
 
+export function formatTelegramCompletionMessage({
+  summary,
+  dryRun = true,
+} = {}) {
+  const lines = [
+    `ERP Auto Link hoàn tất (${dryRun ? 'DRY_RUN' : 'LIVE'})`,
+    `Kết quả: khớp ${summary?.matched ?? 0} | ghi ${dryRun ? 0 : (summary?.written ?? 0)} (dryRun ${summary?.dryRun ?? 0}) | lỗi ${summary?.failed ?? 0} | không thấy ${summary?.notFound ?? 0} | lệch giờ ${summary?.timeMismatch ?? 0} | trùng ${summary?.ambiguous ?? 0} | hết buổi ${summary?.noAvailableLinks ?? 0}`,
+  ];
+
+  const notFoundItems = summary?.notFoundItems ?? [];
+  if (notFoundItems.length) {
+    const list = notFoundItems.slice(0, 15).map((item) => `- Dòng ${item.rowNumber} | ${item.classCode}`).join('\n');
+    lines.push('', `Các mã không tìm thấy (${notFoundItems.length}):`, list);
+    if (notFoundItems.length > 15) lines.push(`- ... và ${notFoundItems.length - 15} mã khác`);
+  }
+
+  const text = lines.join('\n');
+  return text.length <= MAX_TELEGRAM_TEXT_LENGTH ? text : `${text.slice(0, MAX_TELEGRAM_TEXT_LENGTH - 3)}...`;
+}
+
 export async function sendTelegramAlert({
   botToken,
   chatId,
