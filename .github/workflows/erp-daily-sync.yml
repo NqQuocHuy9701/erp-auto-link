@@ -91,7 +91,7 @@ jobs:
           ERP_PASSWORD: ${{ secrets.ERP_PASSWORD }}
           COGNITO_USERNAME: ${{ secrets.COGNITO_USERNAME }}
           COGNITO_PASSWORD: ${{ secrets.COGNITO_PASSWORD }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN_V2 || secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GOOGLE_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_SERVICE_ACCOUNT }}
           SPREADSHEET_ID: 1TNBPfE3a2Hpsfz2ntC0DkTnNZs_7F9ulZmaHLFyyUzU
