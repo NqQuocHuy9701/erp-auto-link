@@ -2,9 +2,36 @@ import { loginToCognito, loginToErpApp, OtpRequiredError, submitCognitoOtp } fro
 import { requestOtpViaTelegram } from './telegram-otp.js';
 import { navigateToTargetScreen } from './navigation.js';
 
+export function isCognitoUrl(url) {
+  try {
+    return new URL(url).hostname.includes('amazoncognito.com');
+  } catch {
+    return false;
+  }
+}
+
+export async function waitForInitialAuthScreen(page, { timeoutMs = 15_000, pollIntervalMs = 250, settleMs = 300 } = {}) {
+  const erpSearchInput = page.getByPlaceholder(/tìm kiếm theo class code/i);
+  const passwordInput = page.locator('input[type="password"]:visible').first();
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    if (isCognitoUrl(page.url())) return 'cognito';
+    if (await erpSearchInput.isVisible().catch(() => false)) return 'target';
+    if (await passwordInput.isVisible().catch(() => false)) {
+      if (settleMs > 0) await page.waitForTimeout(settleMs);
+      if (isCognitoUrl(page.url())) return 'cognito';
+      return 'erp-login';
+    }
+    await page.waitForTimeout(pollIntervalMs);
+  }
+  return isCognitoUrl(page.url()) ? 'cognito' : 'unknown';
+}
+
 export async function openAuthenticatedTarget(page, config) {
   await page.goto(config.erpUrl, { waitUntil: 'domcontentloaded' });
-  if (new URL(page.url()).hostname.includes('amazoncognito.com')) {
+  const initialScreen = await waitForInitialAuthScreen(page);
+  if (initialScreen === 'cognito' || isCognitoUrl(page.url())) {
     try {
       await loginToCognito(page, { username: config.cognitoUsername, password: config.cognitoPassword });
     } catch (error) {

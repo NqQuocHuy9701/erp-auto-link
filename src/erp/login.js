@@ -89,8 +89,20 @@ export async function submitCognitoOtp(page, code) {
   return { authenticated: true };
 }
 
+function safeUrlLocation(page) {
+  try {
+    const parsed = new URL(page.url());
+    return `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return 'unknown';
+  }
+}
+
 export async function loginToErpApp(page, { username, password }) {
   if (!username || !password) throw new Error('ERP_USERNAME and ERP_PASSWORD are required.');
+  if (safeUrlLocation(page).includes('amazoncognito.com')) {
+    throw new Error('Expected the ERP login screen, but the browser is still on Cognito sign-in.');
+  }
   const searchInput = page.getByPlaceholder(/tìm kiếm theo class code/i);
   if (await searchInput.isVisible().catch(() => false)) return { loggedIn: true, alreadyOnTarget: true };
 
@@ -102,7 +114,12 @@ export async function loginToErpApp(page, { username, password }) {
   });
   await usernameInput.fill(username);
   await passwordInput.fill(password);
-  await page.getByRole('button', { name: /đăng nhập/i }).click();
+  const loginButton = page.getByRole('button', { name: /đăng nhập/i }).first();
+  try {
+    await loginButton.click({ timeout: 15_000 });
+  } catch (error) {
+    throw new Error(`Could not click the ERP "Đăng nhập" button on ${safeUrlLocation(page)}: ${error.message}`);
+  }
   const policyConsent = page.getByText(/tôi đã đọc và đồng ý với bộ quy tắc ứng xử/i).first();
   const profileVisible = page.getByText(/^thông tin cá nhân$/i).first();
   const targetVisible = searchInput.waitFor({ state: 'visible', timeout: 25_000 }).then(() => 'target').catch(() => null);
