@@ -47,18 +47,24 @@ export function vietnamToday(now = new Date()) {
   return `${part.year}-${part.month}-${part.day}`;
 }
 
-async function findAllocationStatusSelect(page) {
-  const labeledContainer = page.locator('label, .form-group, .el-form-item, div')
-    .filter({ hasText: /trạng thái phân bổ|phân bổ/i })
+export async function findAllocationStatusSelect(page) {
+  const selects = await page.locator('.v-select:visible').all();
+  for (const select of selects) {
+    const text = `${await select.innerText().catch(() => '')} ${await select.locator('input:visible').first().inputValue().catch(() => '')}`;
+    if (/đã\s+phân\s+bổ|chưa\s+phân\s+bổ/iu.test(text)) return select;
+  }
+
+  const labeledContainer = page.locator('.form-group, .el-form-item, div')
+    .filter({ hasText: /trạng thái\s+phân\s+bổ/i })
     .filter({ has: page.locator('.v-select:visible') })
     .filter({ visible: true })
     .last();
-  const labeledSelect = labeledContainer.locator('.v-select:visible').first();
-  if ((await labeledSelect.count().catch(() => 0)) === 1) return labeledSelect;
+  const containerSelects = labeledContainer.locator('.v-select:visible');
+  // Check raw count BEFORE calling .first(), because .first().count() is always <= 1.
+  if ((await containerSelects.count().catch(() => 0)) === 1) return containerSelects.first();
 
-  const selects = await page.locator('.v-select:visible').all();
-  // Fallback: in the advanced filter panel the controls are ordered:
-  // class time, allocation status, then subject.
+  // In the advanced filter panel the controls are ordered: class time,
+  // allocation status, then subject.
   return selects[1] ?? null;
 }
 
@@ -71,7 +77,13 @@ async function ensureAllocatedStatusFilter(page) {
 
   await statusSelect.click();
   const allocatedOption = page.getByText(/^đã\s+phân\s+bổ$/i).filter({ visible: true }).last();
-  await allocatedOption.waitFor({ state: 'visible', timeout: 5_000 });
+  try {
+    await allocatedOption.waitFor({ state: 'visible', timeout: 5_000 });
+  } catch (error) {
+    const selects = await page.locator('.v-select:visible').all();
+    const state = await Promise.all(selects.map(async (select) => (await select.innerText().catch(() => '')).trim()));
+    throw new Error(`Could not find "Đã phân bổ" option after opening status dropdown (selects=${JSON.stringify(state)}): ${error.message}`);
+  }
   await allocatedOption.click();
 
   const deadline = Date.now() + 3_000;

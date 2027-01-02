@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isTodayDateRange, searchClasses, vietnamToday } from '../src/erp/search.js';
+import { findAllocationStatusSelect, isTodayDateRange, searchClasses, vietnamToday } from '../src/erp/search.js';
 
 test('uses Vietnam local date when the UTC date has not rolled over locally', () => {
   assert.equal(vietnamToday(new Date('2026-12-30T16:30:00.000Z')), '2026-12-30');
@@ -89,4 +89,46 @@ test('searchClasses returns empty array only after empty state stays stable', as
     requiredEmptyChecks: 3,
   });
   assert.deepEqual(results, []);
+});
+
+function createFakeSelect(text) {
+  return {
+    text,
+    innerText: async () => text,
+    locator: () => ({ first: () => ({ inputValue: async () => '' }) }),
+  };
+}
+
+test('findAllocationStatusSelect ignores wrapper container with multiple selects and picks selects[1]', async () => {
+  const selects = [createFakeSelect('Ca học'), createFakeSelect('Tất cả'), createFakeSelect('Môn học')];
+  const page = {
+    locator: (selector) => {
+      if (selector === '.v-select:visible') return { all: async () => selects };
+      return {
+        filter: function self() { return this; },
+        last: () => ({
+          locator: () => ({
+            count: async () => selects.length,
+            first: () => selects[0],
+          }),
+        }),
+      };
+    },
+  };
+
+  const picked = await findAllocationStatusSelect(page);
+  assert.equal(picked, selects[1]);
+});
+
+test('findAllocationStatusSelect picks the select displaying allocation status text directly', async () => {
+  const selects = [createFakeSelect('Ca học'), createFakeSelect('Môn học'), createFakeSelect('Chưa phân bổ')];
+  const page = {
+    locator: (selector) => {
+      if (selector === '.v-select:visible') return { all: async () => selects };
+      throw new Error('Should not fall back to container lookup');
+    },
+  };
+
+  const picked = await findAllocationStatusSelect(page);
+  assert.equal(picked, selects[2]);
 });
