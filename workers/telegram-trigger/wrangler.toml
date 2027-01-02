@@ -1,0 +1,7 @@
+name = "erp-auto-link-telegram-trigger"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+GITHUB_REPOSITORY = "NqQuocHuy9701/erp-auto-link"
+GITHUB_REF = "main"
